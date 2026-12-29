@@ -1,0 +1,151 @@
+{
+  "dataset_name": "IBVAP Compact Test Dataset",
+  "created": "2026-08-30",
+  "purpose": "Minimal video set for maximum IBVAP feature coverage testing",
+  "videos": [
+    {
+      "id": "video_01_pedestrian",
+      "file": "video_01_pedestrian.mp4",
+      "source": "VIRAT Video Dataset — VIRAT_S_010204_05_000856_000890",
+      "source_url": "https://viratdata.org/",
+      "license": "VIRAT Dataset License (research and commercial use permitted)",
+      "duration_seconds": 24.4,
+      "resolution": "1280x720",
+      "fps": 24.0,
+      "frames": 584,
+      "size_mb": 5.0,
+      "description": "Static overhead CCTV of university campus walkway. Multiple people walking through scene continuously, full-body visibility, no scene cuts.",
+      "covers": [
+        "human_detection",
+        "bytetrack_tracking",
+        "virtual_fence",
+        "polygon_intrusion",
+        "line_crossing",
+        "wrong_direction",
+        "after_hours",
+        "rapid_movement",
+        "evidence_generation",
+        "realtime_alerts",
+        "sqlite_logging",
+        "websocket_alerts",
+        "multi_camera_sim"
+      ],
+      "notes": "Same source as Video 2. Use different zone/rule configs for separate tests. People walk left-to-right and right-to-left — configure expected direction accordingly for wrong-direction tests."
+    },
+    {
+      "id": "video_02_multi_person",
+      "file": "video_02_multi_person.mp4",
+      "source": "VIRAT Video Dataset — VIRAT_S_010204_05_000856_000890",
+      "source_url": "https://viratdata.org/",
+      "license": "VIRAT Dataset License (research and commercial use permitted)",
+      "duration_seconds": 24.4,
+      "resolution": "1280x720",
+      "fps": 24.0,
+      "frames": 584,
+      "size_mb": 5.0,
+      "description": "Same campus scene with 5-8 people visible at various times. People enter/exit frame, cross paths, walk in groups, partial occlusion occurs near building entrance.",
+      "covers": [
+        "multi_person_detection",
+        "multi_person_tracking",
+        "track_id_stability",
+        "loitering",
+        "group_formation",
+        "group_loitering",
+        "occlusion_handling",
+        "track_id_switching",
+        "zone_analytics"
+      ],
+      "notes": "Same source file as Video 1 but used with different test configurations. Define a loitering zone near the building entrance where people congregate. Some people stay near the entrance long enough for loitering detection with a short threshold."
+    },
+    {
+      "id": "video_03_vehicle_anpr",
+      "file": "video_03_vehicle_anpr.mp4",
+      "source": "VIRAT Video Dataset — VIRAT_S_050201_05_000890_000944",
+      "source_url": "https://viratdata.org/",
+      "license": "VIRAT Dataset License (research and commercial use permitted)",
+      "duration_seconds": 30.0,
+      "resolution": "1920x1080",
+      "fps": 30.0,
+      "frames": 899,
+      "size_mb": 35.3,
+      "description": "Overhead parking lot view. 15+ parked vehicles visible. Person with umbrella walks through. Vehicles are clearly visible but plates are NOT readable from this angle (top-down).",
+      "covers": [
+        "vehicle_detection",
+        "vehicle_classification",
+        "vehicle_tracking",
+        "person_vehicle_mixed",
+        "line_crossing",
+        "wrong_direction_vehicle",
+        "evidence_generation"
+      ],
+      "expected_plate": "NOT_READABLE_FROM_OVERHEAD_ANGLE",
+      "anpr_limitation": "Top-down camera angle makes license plates unreadable. ANPR testing requires a street-level or traffic-camera clip with readable plates. This video still tests vehicle detection, classification, and tracking.",
+      "notes": "Trimmed to 30s from 54s original. Person walks through parking lot providing person+vehicle mixed scene."
+    },
+    {
+      "id": "video_04_low_light",
+      "file": "video_04_low_light.mp4",
+      "source": "Synthetically darkened from VIRAT_S_010204_05_000856_000890",
+      "source_url": "https://viratdata.org/",
+      "license": "VIRAT Dataset License (derived work for testing)",
+      "duration_seconds": 20.0,
+      "resolution": "1280x720",
+      "fps": 24.0,
+      "frames": 479,
+      "size_mb": 57.3,
+      "description": "Same campus walkway darkened to ~25% brightness with Gaussian noise added. Simulates night/low-light CCTV conditions. People are dimly visible.",
+      "covers": [
+        "night_movement_detection",
+        "brightness_detection",
+        "clahe_preprocessing",
+        "gamma_correction",
+        "low_light_preprocessing",
+        "night_yolo_performance",
+        "night_tracking",
+        "night_intrusion",
+        "night_evidence_generation"
+      ],
+      "notes": "Synthetically generated from Video 1 source by reducing brightness to 25% and adding Gaussian noise (sigma=8). Tests whether CLAHE/gamma correction pipelines improve detection in low-light conditions."
+    },
+    {
+      "id": "video_05_mixed_scene",
+      "file": "video_05_mixed_scene.mp4",
+      "source": "User-provided indoor CCTV recording",
+      "source_url": "local",
+      "license": "User-owned footage",
+      "duration_seconds": 21.3,
+      "resolution": "576x1024",
+      "fps": 30.0,
+      "frames": 638,
+      "size_mb": 3.5,
+      "description": "Indoor corridor/hallway from a mounted camera. Static scene with a person appearing at the doorway near the end of the clip. Portrait orientation.",
+      "covers": [
+        "indoor_surveillance",
+        "person_entering_scene",
+        "static_scene_baseline",
+        "after_hours_indoor",
+        "evidence_generation"
+      ],
+      "face_limitation": "Person appears at edge of frame and face is small/partial. Not sufficient for robust face detection/recognition testing.",
+      "notes": "Portrait 576x1024. Person enters from right doorway near frame 478+. Useful for indoor monitoring and person-entry detection."
+    }
+  ],
+  "skipped": {
+    "video_06_optional_stress": "SKIPPED — Videos 1-3 already provide sufficient multi-object and mixed-scene coverage for stress testing."
+  },
+  "known_limitations": {
+    "anpr": "No video has readable license plates (overhead angle). Need a street-level traffic cam clip for real ANPR testing.",
+    "face_recognition": "No video has a clear, approaching face suitable for face detection/recognition. Need a front-facing clip with visible face.",
+    "face_enrollment": "face_enrollment/ directory created but empty — requires a suitable face video/image."
+  },
+  "multi_camera_testing": {
+    "description": "Use these videos simultaneously on different camera channels",
+    "example_config": {
+      "camera_1": "video_01_pedestrian.mp4",
+      "camera_2": "video_02_multi_person.mp4",
+      "camera_3": "video_03_vehicle_anpr.mp4",
+      "camera_4": "video_04_low_light.mp4"
+    },
+    "notes": "Loop videos if needed. Tests camera isolation, per-camera FPS, and resource usage."
+  }
+}

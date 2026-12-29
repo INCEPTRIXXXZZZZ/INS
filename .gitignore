@@ -1,0 +1,26 @@
+# Local secrets and machine specific configuration
+.env
+.env.*
+!.env.example
+
+# Python environments, caches, and test output
+.venv/
+venv/
+vendor/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.pytest*/
+.coverage
+htmlcov/
+
+# Frontend installed dependencies and build output
+frontend/node_modules/
+frontend/dist/
+
+# Runtime data, generated evidence, and local outputs
+data/events.db*
+data/audit_chain.jsonl
+outputs/
+
+# Keep source/demo assets and model files tracked; do not ignore these.

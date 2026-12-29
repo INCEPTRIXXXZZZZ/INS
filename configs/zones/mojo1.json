@@ -1,0 +1,47 @@
+{
+  "cooldown_seconds": 30,
+  "rules": {
+    "loiter_seconds": 15,
+    "rapid_motion_px_per_sec": 300,
+    "rapid_motion_min_seconds": 1,
+    "after_hours": {
+      "enabled": true,
+      "start": "22:00",
+      "end": "05:00",
+      "object_classes": [
+        "person",
+        "vehicle"
+      ],
+      "cooldown_seconds": 60,
+      "event_type": "after_hours_movement"
+    },
+    "wrong_direction": {
+      "enabled": false,
+      "vector": [
+        1,
+        0
+      ],
+      "cosine_threshold": -0.5,
+      "min_observations": 3,
+      "min_duration_seconds": 0.5,
+      "cooldown_seconds": 60,
+      "event_type": "wrong_direction"
+    }
+  },
+  "zones": [],
+  "lines": [
+    {
+      "id": "boundary_line_1",
+      "name": "Virtual Boundary",
+      "start": [
+        444,
+        639
+      ],
+      "end": [
+        472,
+        543
+      ],
+      "direction": "any"
+    }
+  ]
+}

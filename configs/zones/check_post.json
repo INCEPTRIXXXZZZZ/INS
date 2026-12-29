@@ -1,0 +1,79 @@
+{
+  "cooldown_seconds": 60,
+  "rules": {
+    "loitering": {
+      "enabled": true,
+      "seconds": 10,
+      "cooldown_seconds": 60,
+      "severity": "warning",
+      "event_type": "loitering"
+    },
+    "wrong_direction": {
+      "enabled": false,
+      "vector": [0, 1],
+      "cosine_threshold": -0.5,
+      "min_observations": 3,
+      "min_duration_seconds": 0.5,
+      "cooldown_seconds": 60,
+      "severity": "warning",
+      "score": 50,
+      "event_type": "wrong_direction"
+    },
+    "after_hours": {
+      "enabled": true,
+      "start": "20:00",
+      "end": "06:00",
+      "object_classes": ["person", "vehicle"],
+      "cooldown_seconds": 60,
+      "severity": "warning",
+      "score": 40,
+      "event_type": "after_hours_movement"
+    },
+    "group_loitering": {
+      "enabled": true,
+      "min_people": 3,
+      "proximity_px": 120,
+      "duration_seconds": 15,
+      "zone_types": ["restricted"],
+      "cooldown_seconds": 60,
+      "severity": "warning",
+      "score": 55,
+      "event_type": "group_loitering"
+    },
+    "rapid_movement": {
+      "enabled": true,
+      "threshold_px_per_sec": 250,
+      "min_duration_seconds": 1,
+      "cooldown_seconds": 60,
+      "severity": "warning",
+      "score": 35,
+      "event_type": "rapid_movement"
+    }
+  },
+  "zones": [
+    {
+      "id": "restricted_zone_1",
+      "name": "Restricted Area",
+      "type": "restricted",
+      "points": [
+        [
+          358,
+          167
+        ],
+        [
+          462,
+          167
+        ],
+        [
+          484,
+          341
+        ],
+        [
+          380,
+          346
+        ]
+      ]
+    }
+  ],
+  "lines": []
+}

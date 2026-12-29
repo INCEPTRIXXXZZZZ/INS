@@ -1,0 +1,10 @@
+{
+  "cooldown_seconds": 30,
+  "rules": {
+    "loiter_seconds": 15,
+    "rapid_motion_px_per_sec": 300,
+    "rapid_motion_min_seconds": 1
+  },
+  "zones": [],
+  "lines": []
+}

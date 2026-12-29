@@ -1,0 +1,2 @@
+# Install only when enabling per-camera Plate OCR / watchlist.
+paddleocr>=3.0.0

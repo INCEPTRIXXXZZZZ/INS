@@ -1,0 +1,55 @@
+{
+  "cooldown_seconds": 30,
+  "rules": {
+    "loitering": {
+      "enabled": true,
+      "seconds": 15,
+      "cooldown_seconds": 30,
+      "severity": "warning",
+      "event_type": "loitering"
+    },
+    "wrong_direction": {
+      "enabled": false,
+      "vector": [1, 0],
+      "cosine_threshold": -0.5,
+      "min_observations": 3,
+      "min_duration_seconds": 0.5,
+      "cooldown_seconds": 30,
+      "severity": "warning",
+      "score": 50,
+      "event_type": "wrong_direction"
+    },
+    "after_hours": {
+      "enabled": false,
+      "start": "22:00",
+      "end": "05:00",
+      "object_classes": ["person", "vehicle"],
+      "cooldown_seconds": 60,
+      "severity": "warning",
+      "score": 40,
+      "event_type": "after_hours_movement"
+    },
+    "group_loitering": {
+      "enabled": true,
+      "min_people": 3,
+      "proximity_px": 120,
+      "duration_seconds": 15,
+      "zone_types": ["restricted"],
+      "cooldown_seconds": 60,
+      "severity": "warning",
+      "score": 55,
+      "event_type": "group_loitering"
+    },
+    "rapid_movement": {
+      "enabled": true,
+      "threshold_px_per_sec": 300,
+      "min_duration_seconds": 1,
+      "cooldown_seconds": 30,
+      "severity": "warning",
+      "score": 35,
+      "event_type": "rapid_movement"
+    }
+  },
+  "zones": [],
+  "lines": []
+}

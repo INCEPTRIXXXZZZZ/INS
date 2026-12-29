@@ -1,0 +1,1089 @@
+{
+  "max_active_ai_cameras": 2,
+  "preview_fps": 8,
+  "cameras": [
+    {
+      "camera_id": "north_gate",
+      "name": "North Gate \u2014 Recorded Feed",
+      "source_type": "file",
+      "source_uri": "data/videos/VIRAT_S_010204_05_000856_000890.mp4",
+      "zone_config": "configs/zones/north_gate.json",
+      "enabled": false,
+      "priority": "NORMAL",
+      "ai_target_fps": 6,
+      "analytics": {
+        "face_detection": {
+          "enabled": false
+        },
+        "face_recognition": {
+          "enabled": false,
+          "similarity_threshold": 0.45,
+          "retry_interval_seconds": 2,
+          "unknown_retry_interval_seconds": 10,
+          "cache_ttl_seconds": 60
+        },
+        "anpr": {
+          "enabled": false
+        },
+        "behavior": {
+          "enabled": true
+        },
+        "night_mode": {
+          "enabled": false
+        },
+        "event_cooldown_seconds": 5
+      }
+    },
+    {
+      "camera_id": "check_post",
+      "name": "Check Post \u2014 Recorded Feed",
+      "source_type": "file",
+      "source_uri": "data/videos/VIRAT_S_050201_05_000890_000944.mp4",
+      "zone_config": "configs/zones/check_post.json",
+      "enabled": false,
+      "priority": "HIGH",
+      "ai_target_fps": 30.0,
+      "analytics": {
+        "anpr": {
+          "enabled": false,
+          "confidence": 0.75,
+          "cooldown_seconds": 90
+        },
+        "face_detection": {
+          "enabled": false
+        },
+        "face_recognition": {
+          "enabled": false,
+          "similarity_threshold": 0.45,
+          "retry_interval_seconds": 2,
+          "unknown_retry_interval_seconds": 10,
+          "cache_ttl_seconds": 60
+        },
+        "behavior": {
+          "enabled": true,
+          "running_minimum_seconds": 0.6,
+          "running_minimum_observations": 3,
+          "fighting": {
+            "enabled": true,
+            "minimum_interaction_seconds": 1.2,
+            "confirmation_frames": 6,
+            "minimum_high_motion_observations": 3,
+            "minimum_relative_motion_observations": 3,
+            "minimum_distance_reversals": 2,
+            "minimum_visual_motion_observations": 3,
+            "visual_max_translation_body_heights_per_second": 0.25,
+            "crowd_gate_people": 4
+          }
+        },
+        "safety": {
+          "enabled": true,
+          "collapse": {
+            "enabled": true,
+            "confirmation_seconds": 1.2
+          },
+          "low_posture": {
+            "enabled": true,
+            "duration_seconds": 1.5,
+            "stationary_duration_seconds": 2
+          },
+          "unattended_object": {
+            "enabled": true,
+            "duration_seconds": 8,
+            "stationary_speed_px_s": 45
+          }
+        },
+        "camera_integrity": {
+          "enabled": true
+        },
+        "pose": {
+          "enabled": true,
+          "model": "models/yolo26n-pose.pt",
+          "sample_seconds": 0.5
+        },
+        "fire_smoke": {
+          "enabled": true,
+          "model": "models/fire_smoke_yolov8.pt",
+          "inference_confidence": 0.05,
+          "fire_confidence": 0.05,
+          "fire_strong_confidence": 0.14,
+          "fire_early_confidence": 0.075,
+          "fire_early_required_frames": 3,
+          "smoke_confidence": 0.42,
+          "sample_seconds": 0.25,
+          "window_frames": 5,
+          "fire_required_frames": 2,
+          "required_frames": 3,
+          "small_fire_tiling": true,
+          "tile_interval_seconds": 0.5
+        },
+        "audio": {
+          "enabled": true,
+          "classification_enabled": true,
+          "model": "models/yamnet/yamnet.onnx",
+          "labels": "models/yamnet/yamnet_categories.tsv",
+          "minimum_probability": 0.25
+        },
+        "night_mode": {
+          "enabled": false,
+          "method": "clahe",
+          "brightness_threshold": 55
+        },
+        "event_cooldown_seconds": 5
+      }
+    },
+    {
+      "camera_id": "walking",
+      "name": "avi walking",
+      "source_type": "file",
+      "source_uri": "data/videos/WhatsApp Video 2026-08-30 at 1.40.18 AM.mp4",
+      "priority": "HIGH",
+      "ai_target_fps": 30.0,
+      "analytics": {
+        "anpr": {
+          "enabled": true,
+          "confidence": 0.75,
+          "cooldown_seconds": 90
+        },
+        "face_detection": {
+          "enabled": true
+        },
+        "face_recognition": {
+          "enabled": true,
+          "similarity_threshold": 0.45,
+          "retry_interval_seconds": 2,
+          "unknown_retry_interval_seconds": 10,
+          "cache_ttl_seconds": 60
+        },
+        "behavior": {
+          "enabled": true,
+          "running_minimum_seconds": 0.6,
+          "running_minimum_observations": 3,
+          "fighting": {
+            "enabled": true,
+            "minimum_interaction_seconds": 1.2,
+            "confirmation_frames": 6,
+            "minimum_high_motion_observations": 3,
+            "minimum_relative_motion_observations": 3,
+            "minimum_distance_reversals": 2,
+            "minimum_visual_motion_observations": 3,
+            "visual_max_translation_body_heights_per_second": 0.25,
+            "crowd_gate_people": 4
+          }
+        },
+        "safety": {
+          "enabled": true,
+          "collapse": {
+            "enabled": true,
+            "confirmation_seconds": 1.2
+          },
+          "low_posture": {
+            "enabled": true,
+            "duration_seconds": 1.5,
+            "stationary_duration_seconds": 2
+          },
+          "unattended_object": {
+            "enabled": true,
+            "duration_seconds": 8,
+            "stationary_speed_px_s": 45
+          }
+        },
+        "camera_integrity": {
+          "enabled": true
+        },
+        "pose": {
+          "enabled": true,
+          "model": "models/yolo26n-pose.pt",
+          "sample_seconds": 0.5
+        },
+        "fire_smoke": {
+          "enabled": true,
+          "model": "models/fire_smoke_yolov8.pt",
+          "inference_confidence": 0.05,
+          "fire_confidence": 0.05,
+          "fire_strong_confidence": 0.14,
+          "fire_early_confidence": 0.075,
+          "fire_early_required_frames": 3,
+          "smoke_confidence": 0.42,
+          "sample_seconds": 0.25,
+          "window_frames": 5,
+          "fire_required_frames": 2,
+          "required_frames": 3,
+          "small_fire_tiling": true,
+          "tile_interval_seconds": 0.5
+        },
+        "audio": {
+          "enabled": true,
+          "classification_enabled": true,
+          "model": "models/yamnet/yamnet.onnx",
+          "labels": "models/yamnet/yamnet_categories.tsv",
+          "minimum_probability": 0.25
+        },
+        "night_mode": {
+          "enabled": true,
+          "method": "clahe",
+          "brightness_threshold": 55
+        },
+        "event_cooldown_seconds": 5
+      },
+      "zone_config": "configs/zones/walking.json",
+      "enabled": false,
+      "modality": "rgb",
+      "ptz": {
+        "enabled": false
+      },
+      "activation": "preview_started"
+    },
+    {
+      "camera_id": "mojo2",
+      "name": "aviakshatfight",
+      "source_type": "file",
+      "source_uri": "data/videos/Avi and Akshat fight.mp4",
+      "priority": "HIGH",
+      "ai_target_fps": 12.0,
+      "analytics": {
+        "anpr": {
+          "enabled": true,
+          "confidence": 0.75,
+          "cooldown_seconds": 90
+        },
+        "face_detection": {
+          "enabled": true
+        },
+        "face_recognition": {
+          "enabled": true,
+          "similarity_threshold": 0.45,
+          "retry_interval_seconds": 2,
+          "unknown_retry_interval_seconds": 10,
+          "cache_ttl_seconds": 60
+        },
+        "behavior": {
+          "enabled": true
+        },
+        "night_mode": {
+          "enabled": true,
+          "method": "clahe",
+          "brightness_threshold": 55
+        },
+        "event_cooldown_seconds": 5
+      },
+      "zone_config": "configs/zones/mojo2.json",
+      "enabled": false,
+      "modality": "rgb",
+      "ptz": {
+        "enabled": false
+      },
+      "activation": "preview_started"
+    },
+    {
+      "camera_id": "mojo1",
+      "name": "avi walking",
+      "source_type": "file",
+      "source_uri": "data/videos/Avi and Akshat fight.mp4",
+      "priority": "NORMAL",
+      "ai_target_fps": 6,
+      "analytics": {
+        "anpr": {
+          "enabled": false,
+          "confidence": 0.75,
+          "cooldown_seconds": 90
+        },
+        "face_detection": {
+          "enabled": false
+        },
+        "face_recognition": {
+          "enabled": false,
+          "similarity_threshold": 0.45,
+          "retry_interval_seconds": 2,
+          "unknown_retry_interval_seconds": 10,
+          "cache_ttl_seconds": 60
+        },
+        "behavior": {
+          "enabled": true
+        },
+        "night_mode": {
+          "enabled": false,
+          "method": "clahe",
+          "brightness_threshold": 55
+        },
+        "event_cooldown_seconds": 5
+      },
+      "zone_config": "configs/zones/mojo1.json",
+      "enabled": false,
+      "modality": "rgb",
+      "ptz": {
+        "enabled": false
+      },
+      "activation": "started"
+    },
+    {
+      "camera_id": "mojo3",
+      "name": "fight1",
+      "source_type": "file",
+      "source_uri": "data/videos/Avi and Akshat fight.mp4",
+      "priority": "NORMAL",
+      "ai_target_fps": 30,
+      "analytics": {
+        "anpr": {
+          "enabled": false,
+          "confidence": 0.75,
+          "cooldown_seconds": 90
+        },
+        "face_detection": {
+          "enabled": false
+        },
+        "face_recognition": {
+          "enabled": false,
+          "similarity_threshold": 0.45,
+          "retry_interval_seconds": 2,
+          "unknown_retry_interval_seconds": 10,
+          "cache_ttl_seconds": 60
+        },
+        "behavior": {
+          "enabled": true
+        },
+        "night_mode": {
+          "enabled": false,
+          "method": "clahe",
+          "brightness_threshold": 55
+        },
+        "event_cooldown_seconds": 5
+      },
+      "zone_config": "configs/zones/mojo3.json",
+      "enabled": false,
+      "modality": "rgb",
+      "ptz": {
+        "enabled": false
+      },
+      "activation": "started"
+    },
+    {
+      "camera_id": "mojo4",
+      "name": "fight2",
+      "source_type": "file",
+      "source_uri": "data/videos/harsh fight with avi and akshat.mp4",
+      "priority": "NORMAL",
+      "ai_target_fps": 30,
+      "analytics": {
+        "anpr": {
+          "enabled": false,
+          "confidence": 0.75,
+          "cooldown_seconds": 90
+        },
+        "face_detection": {
+          "enabled": false
+        },
+        "face_recognition": {
+          "enabled": false,
+          "similarity_threshold": 0.45,
+          "retry_interval_seconds": 2,
+          "unknown_retry_interval_seconds": 10,
+          "cache_ttl_seconds": 60
+        },
+        "behavior": {
+          "enabled": true
+        },
+        "night_mode": {
+          "enabled": false,
+          "method": "clahe",
+          "brightness_threshold": 55
+        },
+        "event_cooldown_seconds": 5
+      },
+      "zone_config": "configs/zones/mojo4.json",
+      "enabled": true,
+      "modality": "rgb",
+      "ptz": {
+        "enabled": false
+      },
+      "activation": "started"
+    },
+    {
+      "camera_id": "mojo5",
+      "name": "mojo5",
+      "source_type": "file",
+      "source_uri": "data/videos/harsh fight with avi and akshat fighttt.mp4",
+      "priority": "HIGH",
+      "ai_target_fps": 12.0,
+      "analytics": {
+        "anpr": {
+          "enabled": false,
+          "confidence": 0.75,
+          "cooldown_seconds": 90
+        },
+        "face_detection": {
+          "enabled": false
+        },
+        "face_recognition": {
+          "enabled": false,
+          "similarity_threshold": 0.45,
+          "retry_interval_seconds": 2,
+          "unknown_retry_interval_seconds": 10,
+          "cache_ttl_seconds": 60
+        },
+        "behavior": {
+          "enabled": true
+        },
+        "night_mode": {
+          "enabled": false,
+          "method": "clahe",
+          "brightness_threshold": 55
+        },
+        "event_cooldown_seconds": 5
+      },
+      "zone_config": "configs/zones/mojo5.json",
+      "enabled": false,
+      "modality": "rgb",
+      "ptz": {
+        "enabled": false
+      }
+    },
+    {
+      "camera_id": "mojo6",
+      "name": "mojo6",
+      "source_type": "file",
+      "source_uri": "data/videos/Avi and Akshat fight.mp4",
+      "priority": "HIGH",
+      "ai_target_fps": 30.0,
+      "analytics": {
+        "anpr": {
+          "enabled": false,
+          "confidence": 0.75,
+          "cooldown_seconds": 90
+        },
+        "face_detection": {
+          "enabled": false
+        },
+        "face_recognition": {
+          "enabled": false,
+          "similarity_threshold": 0.45,
+          "retry_interval_seconds": 2,
+          "unknown_retry_interval_seconds": 10,
+          "cache_ttl_seconds": 60
+        },
+        "behavior": {
+          "enabled": true
+        },
+        "night_mode": {
+          "enabled": false,
+          "method": "clahe",
+          "brightness_threshold": 55
+        },
+        "event_cooldown_seconds": 5
+      },
+      "zone_config": "configs/zones/mojo6.json",
+      "enabled": false,
+      "modality": "rgb",
+      "ptz": {
+        "enabled": false
+      },
+      "record_annotated_video": false,
+      "activation": "started"
+    },
+    {
+      "camera_id": "2peoplefight",
+      "name": "2peoplefight",
+      "source_type": "file",
+      "source_uri": "data/videos/Avi and Akshat fight.mp4",
+      "priority": "NORMAL",
+      "ai_target_fps": 6,
+      "analytics": {
+        "anpr": {
+          "enabled": false,
+          "confidence": 0.75,
+          "cooldown_seconds": 90
+        },
+        "face_detection": {
+          "enabled": true
+        },
+        "face_recognition": {
+          "enabled": true,
+          "similarity_threshold": 0.45,
+          "retry_interval_seconds": 2,
+          "unknown_retry_interval_seconds": 10,
+          "cache_ttl_seconds": 60
+        },
+        "behavior": {
+          "enabled": true
+        },
+        "safety": {
+          "enabled": true,
+          "collapse": {
+            "enabled": true,
+            "confirmation_seconds": 1.2
+          },
+          "low_posture": {
+            "enabled": true,
+            "duration_seconds": 1.5
+          },
+          "unattended_object": {
+            "enabled": true,
+            "duration_seconds": 12
+          }
+        },
+        "camera_integrity": {
+          "enabled": true
+        },
+        "pose": {
+          "enabled": true,
+          "model": "models/yolo26n-pose.pt",
+          "sample_seconds": 0.5
+        },
+        "fire_smoke": {
+          "enabled": true,
+          "model": "models/fire_smoke_yolov8.pt",
+          "confidence": 0.42,
+          "sample_seconds": 0.5,
+          "window_frames": 5,
+          "required_frames": 3
+        },
+        "audio": {
+          "enabled": true,
+          "classification_enabled": true,
+          "model": "models/yamnet/yamnet.onnx",
+          "labels": "models/yamnet/yamnet_categories.tsv",
+          "minimum_probability": 0.25
+        },
+        "night_mode": {
+          "enabled": true,
+          "method": "clahe",
+          "brightness_threshold": 55
+        },
+        "event_cooldown_seconds": 5
+      },
+      "zone_config": "configs/zones/2peoplefight.json",
+      "enabled": false,
+      "modality": "rgb",
+      "ptz": {
+        "enabled": false
+      },
+      "record_annotated_video": false,
+      "activation": "started"
+    },
+    {
+      "camera_id": "smoketest",
+      "name": "smoketest",
+      "source_type": "file",
+      "source_uri": "data/videos/smoke2.mp4",
+      "priority": "NORMAL",
+      "ai_target_fps": 30,
+      "analytics": {
+        "anpr": {
+          "enabled": true,
+          "confidence": 0.75,
+          "cooldown_seconds": 90
+        },
+        "face_detection": {
+          "enabled": true
+        },
+        "face_recognition": {
+          "enabled": true,
+          "similarity_threshold": 0.45,
+          "retry_interval_seconds": 2,
+          "unknown_retry_interval_seconds": 10,
+          "cache_ttl_seconds": 60
+        },
+        "behavior": {
+          "enabled": true
+        },
+        "safety": {
+          "enabled": true,
+          "collapse": {
+            "enabled": true,
+            "confirmation_seconds": 1.2
+          },
+          "low_posture": {
+            "enabled": true,
+            "duration_seconds": 1.5
+          },
+          "unattended_object": {
+            "enabled": true,
+            "duration_seconds": 12
+          }
+        },
+        "camera_integrity": {
+          "enabled": true
+        },
+        "pose": {
+          "enabled": true,
+          "model": "models/yolo26n-pose.pt",
+          "sample_seconds": 0.5
+        },
+        "fire_smoke": {
+          "enabled": true,
+          "model": "models/fire_smoke_yolov8.pt",
+          "confidence": 0.42,
+          "sample_seconds": 0.5,
+          "window_frames": 5,
+          "required_frames": 3
+        },
+        "audio": {
+          "enabled": true,
+          "classification_enabled": true,
+          "model": "models/yamnet/yamnet.onnx",
+          "labels": "models/yamnet/yamnet_categories.tsv",
+          "minimum_probability": 0.25
+        },
+        "night_mode": {
+          "enabled": true,
+          "method": "clahe",
+          "brightness_threshold": 55
+        },
+        "event_cooldown_seconds": 5
+      },
+      "zone_config": "configs/zones/smoketest.json",
+      "enabled": false,
+      "modality": "rgb",
+      "ptz": {
+        "enabled": false
+      },
+      "record_annotated_video": false,
+      "activation": "started"
+    },
+    {
+      "camera_id": "threepeoplefight",
+      "name": "threepeoplefight",
+      "source_type": "file",
+      "source_uri": "data/videos/harsh fight with avi and akshat fighttt.mp4",
+      "priority": "HIGH",
+      "ai_target_fps": 30.0,
+      "analytics": {
+        "anpr": {
+          "enabled": true,
+          "confidence": 0.75,
+          "cooldown_seconds": 90
+        },
+        "face_detection": {
+          "enabled": true
+        },
+        "face_recognition": {
+          "enabled": true,
+          "similarity_threshold": 0.45,
+          "retry_interval_seconds": 2,
+          "unknown_retry_interval_seconds": 10,
+          "cache_ttl_seconds": 60
+        },
+        "behavior": {
+          "enabled": true,
+          "running_minimum_seconds": 0.6,
+          "running_minimum_observations": 3,
+          "fighting": {
+            "enabled": true,
+            "minimum_interaction_seconds": 1.2,
+            "confirmation_frames": 6,
+            "minimum_high_motion_observations": 3,
+            "minimum_relative_motion_observations": 3,
+            "minimum_distance_reversals": 2,
+            "minimum_visual_motion_observations": 3,
+            "visual_max_translation_body_heights_per_second": 0.25,
+            "crowd_gate_people": 4
+          }
+        },
+        "safety": {
+          "enabled": true,
+          "collapse": {
+            "enabled": true,
+            "confirmation_seconds": 1.2
+          },
+          "low_posture": {
+            "enabled": true,
+            "duration_seconds": 1.5,
+            "stationary_duration_seconds": 2
+          },
+          "unattended_object": {
+            "enabled": true,
+            "duration_seconds": 8,
+            "stationary_speed_px_s": 45
+          }
+        },
+        "camera_integrity": {
+          "enabled": true
+        },
+        "pose": {
+          "enabled": true,
+          "model": "models/yolo26n-pose.pt",
+          "sample_seconds": 0.5
+        },
+        "fire_smoke": {
+          "enabled": true,
+          "model": "models/fire_smoke_yolov8.pt",
+          "inference_confidence": 0.05,
+          "fire_confidence": 0.05,
+          "fire_strong_confidence": 0.14,
+          "fire_early_confidence": 0.075,
+          "fire_early_required_frames": 3,
+          "smoke_confidence": 0.42,
+          "sample_seconds": 0.25,
+          "window_frames": 5,
+          "fire_required_frames": 2,
+          "required_frames": 3,
+          "small_fire_tiling": true,
+          "tile_interval_seconds": 0.5
+        },
+        "audio": {
+          "enabled": true,
+          "classification_enabled": true,
+          "model": "models/yamnet/yamnet.onnx",
+          "labels": "models/yamnet/yamnet_categories.tsv",
+          "minimum_probability": 0.25
+        },
+        "night_mode": {
+          "enabled": true,
+          "method": "clahe",
+          "brightness_threshold": 55
+        },
+        "event_cooldown_seconds": 5
+      },
+      "zone_config": "configs/zones/threepeoplefight.json",
+      "enabled": false,
+      "modality": "rgb",
+      "ptz": {
+        "enabled": false
+      },
+      "record_annotated_video": false,
+      "activation": "preview_started"
+    },
+    {
+      "camera_id": "smoketestt",
+      "name": "smoketestt",
+      "source_type": "file",
+      "source_uri": "data/videos/smoke2.mp4",
+      "priority": "HIGH",
+      "ai_target_fps": 30.0,
+      "analytics": {
+        "anpr": {
+          "enabled": true,
+          "confidence": 0.75,
+          "cooldown_seconds": 90
+        },
+        "face_detection": {
+          "enabled": true
+        },
+        "face_recognition": {
+          "enabled": true,
+          "similarity_threshold": 0.45,
+          "retry_interval_seconds": 2,
+          "unknown_retry_interval_seconds": 10,
+          "cache_ttl_seconds": 60
+        },
+        "behavior": {
+          "enabled": true,
+          "running_minimum_seconds": 0.6,
+          "running_minimum_observations": 3,
+          "fighting": {
+            "enabled": true,
+            "minimum_interaction_seconds": 1.2,
+            "confirmation_frames": 6,
+            "minimum_high_motion_observations": 3,
+            "minimum_relative_motion_observations": 3,
+            "minimum_distance_reversals": 2,
+            "minimum_visual_motion_observations": 3,
+            "visual_max_translation_body_heights_per_second": 0.25,
+            "crowd_gate_people": 4
+          }
+        },
+        "safety": {
+          "enabled": true,
+          "collapse": {
+            "enabled": true,
+            "confirmation_seconds": 1.2
+          },
+          "low_posture": {
+            "enabled": true,
+            "duration_seconds": 1.5,
+            "stationary_duration_seconds": 2
+          },
+          "unattended_object": {
+            "enabled": true,
+            "duration_seconds": 8,
+            "stationary_speed_px_s": 45
+          }
+        },
+        "camera_integrity": {
+          "enabled": true
+        },
+        "pose": {
+          "enabled": true,
+          "model": "models/yolo26n-pose.pt",
+          "sample_seconds": 0.5
+        },
+        "fire_smoke": {
+          "enabled": true,
+          "model": "models/fire_smoke_yolov8.pt",
+          "inference_confidence": 0.05,
+          "fire_confidence": 0.05,
+          "fire_strong_confidence": 0.14,
+          "fire_early_confidence": 0.075,
+          "fire_early_required_frames": 3,
+          "smoke_confidence": 0.42,
+          "sample_seconds": 0.25,
+          "window_frames": 5,
+          "fire_required_frames": 2,
+          "required_frames": 3,
+          "small_fire_tiling": true,
+          "tile_interval_seconds": 0.5
+        },
+        "audio": {
+          "enabled": true,
+          "classification_enabled": true,
+          "model": "models/yamnet/yamnet.onnx",
+          "labels": "models/yamnet/yamnet_categories.tsv",
+          "minimum_probability": 0.25
+        },
+        "night_mode": {
+          "enabled": false,
+          "method": "clahe",
+          "brightness_threshold": 55
+        },
+        "event_cooldown_seconds": 5
+      },
+      "zone_config": "configs/zones/smoketestt.json",
+      "enabled": false,
+      "modality": "rgb",
+      "ptz": {
+        "enabled": false
+      },
+      "record_annotated_video": false,
+      "activation": "started"
+    },
+    {
+      "camera_id": "firetest",
+      "name": "firetest",
+      "source_type": "file",
+      "source_uri": "data/videos/fire4.mp4",
+      "priority": "HIGH",
+      "ai_target_fps": 30,
+      "analytics": {
+        "anpr": {
+          "enabled": true,
+          "confidence": 0.75,
+          "cooldown_seconds": 90
+        },
+        "face_detection": {
+          "enabled": true
+        },
+        "face_recognition": {
+          "enabled": true,
+          "similarity_threshold": 0.45,
+          "retry_interval_seconds": 2,
+          "unknown_retry_interval_seconds": 10,
+          "cache_ttl_seconds": 60
+        },
+        "behavior": {
+          "enabled": true
+        },
+        "safety": {
+          "enabled": true,
+          "collapse": {
+            "enabled": true,
+            "confirmation_seconds": 1.2
+          },
+          "low_posture": {
+            "enabled": true,
+            "duration_seconds": 1.5
+          },
+          "unattended_object": {
+            "enabled": true,
+            "duration_seconds": 12
+          }
+        },
+        "camera_integrity": {
+          "enabled": true
+        },
+        "pose": {
+          "enabled": true,
+          "model": "models/yolo26n-pose.pt",
+          "sample_seconds": 0.5
+        },
+        "fire_smoke": {
+          "enabled": true,
+          "model": "models/fire_smoke_yolov8.pt",
+          "confidence": 0.42,
+          "sample_seconds": 0.5,
+          "window_frames": 5,
+          "required_frames": 3
+        },
+        "audio": {
+          "enabled": true,
+          "classification_enabled": true,
+          "model": "models/yamnet/yamnet.onnx",
+          "labels": "models/yamnet/yamnet_categories.tsv",
+          "minimum_probability": 0.25
+        },
+        "night_mode": {
+          "enabled": true,
+          "method": "clahe",
+          "brightness_threshold": 55
+        },
+        "event_cooldown_seconds": 5
+      },
+      "zone_config": "configs/zones/firetest.json",
+      "enabled": false,
+      "modality": "rgb",
+      "ptz": {
+        "enabled": false
+      },
+      "record_annotated_video": false,
+      "activation": "started"
+    },
+    {
+      "camera_id": "firetest3",
+      "name": "firetest3",
+      "source_type": "file",
+      "source_uri": "data/videos/fire3.mp4",
+      "priority": "HIGH",
+      "ai_target_fps": 30,
+      "analytics": {
+        "anpr": {
+          "enabled": true,
+          "confidence": 0.75,
+          "cooldown_seconds": 90
+        },
+        "face_detection": {
+          "enabled": true
+        },
+        "face_recognition": {
+          "enabled": true,
+          "similarity_threshold": 0.45,
+          "retry_interval_seconds": 2,
+          "unknown_retry_interval_seconds": 10,
+          "cache_ttl_seconds": 60
+        },
+        "behavior": {
+          "enabled": true
+        },
+        "safety": {
+          "enabled": true,
+          "collapse": {
+            "enabled": true,
+            "confirmation_seconds": 1.2
+          },
+          "low_posture": {
+            "enabled": true,
+            "duration_seconds": 1.5
+          },
+          "unattended_object": {
+            "enabled": true,
+            "duration_seconds": 12
+          }
+        },
+        "camera_integrity": {
+          "enabled": true
+        },
+        "pose": {
+          "enabled": true,
+          "model": "models/yolo26n-pose.pt",
+          "sample_seconds": 0.5
+        },
+        "fire_smoke": {
+          "enabled": true,
+          "model": "models/fire_smoke_yolov8.pt",
+          "confidence": 0.42,
+          "sample_seconds": 0.5,
+          "window_frames": 5,
+          "required_frames": 3
+        },
+        "audio": {
+          "enabled": true,
+          "classification_enabled": true,
+          "model": "models/yamnet/yamnet.onnx",
+          "labels": "models/yamnet/yamnet_categories.tsv",
+          "minimum_probability": 0.25
+        },
+        "night_mode": {
+          "enabled": true,
+          "method": "clahe",
+          "brightness_threshold": 55
+        },
+        "event_cooldown_seconds": 5
+      },
+      "zone_config": "configs/zones/firetest3.json",
+      "enabled": false,
+      "modality": "rgb",
+      "ptz": {
+        "enabled": false
+      },
+      "record_annotated_video": false,
+      "activation": "started"
+    },
+    {
+      "camera_id": "unidentified_object_left_behind",
+      "name": "unidentified object left behind",
+      "source_type": "file",
+      "source_uri": "data/videos/unidentified object left behind.mp4",
+      "priority": "HIGH",
+      "ai_target_fps": 30,
+      "analytics": {
+        "anpr": {
+          "enabled": true,
+          "confidence": 0.75,
+          "cooldown_seconds": 90
+        },
+        "face_detection": {
+          "enabled": true
+        },
+        "face_recognition": {
+          "enabled": true,
+          "similarity_threshold": 0.45,
+          "retry_interval_seconds": 2,
+          "unknown_retry_interval_seconds": 10,
+          "cache_ttl_seconds": 60
+        },
+        "behavior": {
+          "enabled": true
+        },
+        "safety": {
+          "enabled": true,
+          "collapse": {
+            "enabled": true,
+            "confirmation_seconds": 1.2
+          },
+          "low_posture": {
+            "enabled": true,
+            "duration_seconds": 1.5
+          },
+          "unattended_object": {
+            "enabled": true,
+            "duration_seconds": 12
+          }
+        },
+        "camera_integrity": {
+          "enabled": true
+        },
+        "pose": {
+          "enabled": true,
+          "model": "models/yolo26n-pose.pt",
+          "sample_seconds": 0.5
+        },
+        "fire_smoke": {
+          "enabled": true,
+          "model": "models/fire_smoke_yolov8.pt",
+          "confidence": 0.42,
+          "sample_seconds": 0.5,
+          "window_frames": 5,
+          "required_frames": 3
+        },
+        "audio": {
+          "enabled": true,
+          "classification_enabled": true,
+          "model": "models/yamnet/yamnet.onnx",
+          "labels": "models/yamnet/yamnet_categories.tsv",
+          "minimum_probability": 0.25
+        },
+        "night_mode": {
+          "enabled": true,
+          "method": "clahe",
+          "brightness_threshold": 55
+        },
+        "event_cooldown_seconds": 5
+      },
+      "zone_config": "configs/zones/unidentified_object_left_behind.json",
+      "enabled": true,
+      "modality": "rgb",
+      "ptz": {
+        "enabled": false
+      },
+      "record_annotated_video": false,
+      "activation": "started"
+    }
+  ]
+}

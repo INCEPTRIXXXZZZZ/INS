@@ -1,0 +1,317 @@
+`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>IBVAP Command Center</title>
+  <meta name="description" content="Intelligent Border Video Analytics Platform — Real-time surveillance command center">
+  <link rel="stylesheet" href="/static/style.css?v=safety-suite-1">
+</head>
+<body>
+
+<!-- ═══════════ TOP BAR ═══════════ -->
+<header id="topBar">
+  <div class="top-left">
+    <button id="sidebarToggle" class="icon-btn" title="Toggle sidebar">☰</button>
+    <div class="branding">
+      <strong>IBVAP</strong>
+      <span class="subtitle">Intelligent Border Video Analytics</span>
+    </div>
+  </div>
+  <div class="top-indicators">
+    <span class="indicator" id="indSystem"><i class="dot dot-green"></i>SYSTEM ONLINE</span>
+    <span class="indicator" id="indCameras"><i class="dot dot-green"></i><span id="cameraCountInd">0/0</span> CAMERAS</span>
+    <span class="indicator" id="indAlerts"><i class="dot dot-amber"></i><span id="alertCountInd">0</span> ALERTS</span>
+    <span class="indicator" id="indC2"><i class="dot dot-muted"></i>C2 <span id="c2StatusText">CHECKING</span></span>
+    <span class="indicator" id="indAudit"><i class="dot dot-muted"></i>AUDIT</span>
+    <span class="indicator" id="indWs"><i class="dot dot-muted"></i>WS</span>
+  </div>
+  <div class="top-right">
+    <button id="soundEnable" class="icon-btn" title="Enable alarm sound">🔇</button>
+  </div>
+</header>
+
+<!-- ═══════════ APP SHELL ═══════════ -->
+<div id="appShell">
+
+  <!-- ═══════════ SIDEBAR ═══════════ -->
+  <nav id="sidebar">
+    <a href="#" class="nav-item active" data-page="dashboard">
+      <span class="nav-icon">◫</span><span class="nav-label">Dashboard</span>
+    </a>
+    <a href="#" class="nav-item" data-page="cameras">
+      <span class="nav-icon">◎</span><span class="nav-label">Cameras</span>
+    </a>
+    <a href="#" class="nav-item" data-page="incidents">
+      <span class="nav-icon">⚡</span><span class="nav-label">Incidents</span>
+    </a>
+    <a href="#" class="nav-item" data-page="watchlist">
+      <span class="nav-icon">⊘</span><span class="nav-label">Watchlists</span>
+    </a>
+    <a href="#" class="nav-item" data-page="rules">
+      <span class="nav-icon">⛊</span><span class="nav-label">Rules</span>
+    </a>
+    <a href="#" class="nav-item" data-page="health">
+      <span class="nav-icon">♡</span><span class="nav-label">Health</span>
+    </a>
+  </nav>
+
+  <!-- ═══════════ MAIN CONTENT ═══════════ -->
+  <main id="mainContent">
+
+    <!-- ── DASHBOARD PAGE ── -->
+    <div id="page-dashboard" class="page active">
+      <div class="dashboard-layout">
+        <!-- Camera Grid -->
+        <section class="camera-section">
+          <div class="section-bar">
+            <h2>Live Camera Feeds</h2>
+            <div class="section-actions">
+              <label class="smart-focus-toggle" title="Automatically surface the camera with a new high-priority incident"><input id="smartFocusEnabled" type="checkbox" checked> Smart focus</label>
+              <select id="gridLayout" title="Grid layout">
+                <option value="2">2 × 2 Grid</option>
+                <option value="1">Single Camera</option>
+              </select>
+            </div>
+          </div>
+          <div id="smartFocusReason" class="smart-focus-reason" hidden></div>
+          <div id="cameraGrid" class="camera-grid grid-2"></div>
+        </section>
+        <!-- Live Event Rail -->
+        <aside class="event-rail">
+          <div class="section-bar">
+            <h2>Live Alerts</h2>
+            <span id="eventCount" class="badge">0</span>
+          </div>
+          <div id="eventsList" class="event-list">
+            <p class="empty-state">Waiting for events…</p>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- ── CAMERAS PAGE ── -->
+    <div id="page-cameras" class="page">
+      <div class="page-header">
+        <h2>Camera Management</h2>
+        <button id="addCameraBtn" class="btn btn-primary">+ Add Camera</button>
+      </div>
+      <div id="cameraCards" class="camera-mgmt-grid"></div>
+    </div>
+
+    <!-- ── INCIDENTS PAGE ── -->
+    <div id="page-incidents" class="page">
+      <div class="page-header">
+        <h2>Incident History</h2>
+        <div class="filter-bar">
+          <select id="filterCamera"><option value="">All Cameras</option></select>
+          <select id="filterSeverity">
+            <option value="">All Severities</option>
+            <option value="critical">Critical</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+            <option value="info">Info</option>
+          </select>
+          <select id="filterStatus">
+            <option value="">All Statuses</option>
+            <option value="NEW">New</option>
+            <option value="ACKNOWLEDGED">Acknowledged</option>
+            <option value="RESOLVED">Resolved</option>
+          </select>
+          <button id="clearHistoryBtn" class="btn btn-danger btn-sm">Clear History</button>
+        </div>
+      </div>
+      <div id="incidentTable" class="incident-table"></div>
+    </div>
+
+    <!-- ── WATCHLIST PAGE ── -->
+    <div id="page-watchlist" class="page">
+      <div class="page-header">
+        <h2>Watchlists</h2>
+      </div>
+      <div class="tab-bar">
+        <button class="tab active" data-tab="vehicles">Vehicle Plates</button>
+        <button class="tab" data-tab="persons">Person Gallery</button>
+      </div>
+      <div id="tab-vehicles" class="tab-content active">
+        <div class="watchlist-actions">
+          <input id="newPlate" placeholder="Enter plate number (e.g. DL01AB1234)" maxlength="20">
+          <select id="newPlateCategory">
+            <option value="watchlist">WATCHLIST</option>
+            <option value="authorized">AUTHORIZED</option>
+          </select>
+          <input id="newPlateNote" placeholder="Note (optional)" maxlength="100">
+          <button id="addPlateBtn" class="btn btn-primary">Add Plate</button>
+        </div>
+        <div id="plateList" class="watchlist-list"></div>
+      </div>
+      <div id="tab-persons" class="tab-content">
+        <div class="watchlist-actions person-enroll-form">
+          <input id="personName" placeholder="Person name" maxlength="80">
+          <select id="personCategory">
+            <option value="AUTHORIZED">AUTHORIZED</option>
+            <option value="WATCHLIST">WATCHLIST</option>
+          </select>
+          <input id="personConsent" placeholder="Consent / authorization reference" maxlength="160">
+          <input id="personImage" type="file" accept="image/jpeg,image/png,image/webp">
+          <button id="enrollPersonBtn" class="btn btn-primary">Enroll Face</button>
+        </div>
+        <p id="personEnrollHint" class="camera-ai-notice">Use a clear, front-facing photo. The raw image is not stored; only a local face embedding is retained.</p>
+        <div id="personList" class="watchlist-list"></div>
+      </div>
+    </div>
+
+    <!-- ── RULES PAGE ── -->
+    <div id="page-rules" class="page">
+      <div class="page-header">
+        <h2>Rules Configuration</h2>
+      </div>
+      <div id="rulesContent" class="rules-grid"></div>
+    </div>
+
+    <!-- ── HEALTH PAGE ── -->
+    <div id="page-health" class="page">
+      <div class="page-header"><h2>System Health</h2></div>
+      <div id="healthCards" class="health-cards"></div>
+      <h3 class="sub-heading">Active Health Alerts</h3>
+      <div id="healthAlertList" class="connectivity-grid"></div>
+      <h3 class="sub-heading">Camera Status</h3>
+      <div id="healthTable" class="health-table"></div>
+      <h3 class="sub-heading">Connectivity</h3>
+      <div id="connectivityStatus" class="connectivity-grid"></div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ═══════════ BOTTOM STATUS BAR ═══════════ -->
+<footer id="statusBar">
+  <span id="footCpu">CPU —%</span>
+  <span id="footRam">RAM — MB</span>
+  <span id="footGpu">GPU — MB</span>
+  <span id="footFps">FPS —</span>
+  <span id="footCameras">Cameras —</span>
+  <span id="footC2" class="foot-c2">C2 —</span>
+  <span id="footEvents">Events —</span>
+</footer>
+
+<!-- ═══════════ EVENT DETAIL DRAWER ═══════════ -->
+<div id="eventDrawer" class="drawer">
+  <div class="drawer-overlay"></div>
+  <div class="drawer-panel">
+    <div class="drawer-header">
+      <h2 id="drawerTitle">Incident Detail</h2>
+      <button id="drawerClose" class="icon-btn">✕</button>
+    </div>
+    <div id="drawerBody" class="drawer-body"></div>
+  </div>
+</div>
+
+<!-- ═══════════ ZONE EDITOR DIALOG ═══════════ -->
+<dialog id="zoneDialog" class="zone-dialog">
+  <button id="zoneClose" class="icon-btn dialog-close">✕</button>
+  <h2>Virtual Boundary & Rules</h2>
+  <p class="hint-text">Click on the image to define a restricted polygon or tripwire.</p>
+  <canvas id="zoneCanvas"></canvas>
+  <div class="zone-controls">
+    <select id="boundaryMode">
+      <option value="zone">Restricted polygon</option>
+      <option value="line">Virtual tripwire</option>
+    </select>
+    <select id="zoneType" title="Zone purpose">
+      <option value="restricted">Restricted zone</option>
+      <option value="public">Public / crowd zone</option>
+      <option value="road">Road / no-stopping zone</option>
+      <option value="loading">Loading zone</option>
+      <option value="route_corridor">Allowed route corridor</option>
+    </select>
+    <input id="zoneName" value="Restricted Area" maxlength="50">
+    <button id="undoPoint" class="btn btn-secondary">Undo</button>
+    <button id="clearPoints" class="btn btn-muted">Clear</button>
+    <button id="saveZone" class="btn btn-primary">Save & Apply</button>
+  </div>
+  <fieldset class="rule-fieldset">
+    <legend>Rule Settings</legend>
+    <label><input id="afterHoursEnabled" type="checkbox"> After-hours movement</label>
+    <label>Start <input id="afterHoursStart" type="time" value="22:00"></label>
+    <label>End <input id="afterHoursEnd" type="time" value="05:00"></label>
+    <label><input id="wrongDirectionEnabled" type="checkbox"> Wrong-direction rule</label>
+    <label>Expected X <input id="directionX" type="number" step="0.1" value="1"></label>
+    <label>Y <input id="directionY" type="number" step="0.1" value="0"></label>
+    <label><input id="stoppedVehicleEnabled" type="checkbox"> Stopped vehicle in road/loading zone</label>
+    <label>Stop duration (s) <input id="stoppedVehicleSeconds" type="number" min="3" max="600" value="15"></label>
+    <label><input id="crowdSurgeEnabled" type="checkbox"> Crowd surge in public/restricted zone</label>
+    <label><input id="tailgatingEnabled" type="checkbox"> Rapid same-direction gate crossings</label>
+    <label><input id="climbingEnabled" type="checkbox"> Possible climbing at tripwire</label>
+    <label><input id="repeatVisitEnabled" type="checkbox"> Repeat zone-visit pattern</label>
+    <label><input id="routeDeviationEnabled" type="checkbox"> Route deviation from corridor zone</label>
+    <label><input id="animalMovementEnabled" type="checkbox" checked> Animal movement in perimeter / wildlife zone</label>
+  </fieldset>
+  <small id="zoneHint"></small>
+</dialog>
+
+<!-- ═══════════ ADD/EDIT CAMERA DIALOG ═══════════ -->
+<dialog id="addDialog">
+  <button id="addClose" class="icon-btn dialog-close">✕</button>
+  <h2 id="addDialogTitle">Register Camera Feed</h2>
+  <p class="hint-text">Phone and laptop must use the same Wi-Fi. Paste an RTSP URL or an MJPEG URL from your phone camera app, then test it before saving.</p>
+  <select id="localVideoPicker"><option value="">Choose a local video…</option></select>
+  <label>Name<input id="cameraName" placeholder="North Gate Camera"></label>
+  <label>Camera ID<input id="cameraId" placeholder="north_gate"></label>
+  <label>Source type
+    <select id="sourceType">
+      <option value="rtsp">Phone stream (RTSP / MJPEG)</option>
+      <option value="file">Recorded MP4 file</option>
+      <option value="webcam">USB webcam</option>
+    </select>
+  </label>
+  <label>Phone stream URL or path<input id="sourceUri" placeholder="rtsp://192.168.x.x:8554/live or http://192.168.x.x:8080/video"></label>
+  <fieldset class="rule-fieldset">
+    <legend>Performance & Analytics</legend>
+    <label>Priority
+      <select id="cameraPriority">
+        <option value="HIGH">HIGH — full AI rate</option>
+        <option value="NORMAL" selected>NORMAL — reduced AI rate</option>
+        <option value="PREVIEW_ONLY">PREVIEW ONLY — no AI</option>
+      </select>
+    </label>
+    <label>AI target FPS <input id="aiTargetFps" type="number" min="0.2" max="30" step="0.5" value="6"></label>
+    <label>Processing mode
+      <select id="analyticsPriority" aria-describedby="analyticsPriorityHint">
+        <option value="balanced">Balanced analytics</option>
+        <option value="fire_smoke">Prioritize fire / smoke</option>
+      </select>
+    </label>
+    <p id="analyticsPriorityHint" class="hint"></p>
+    <label><input id="anprEnabled" type="checkbox"> Plate OCR / watchlist</label>
+    <label><input id="faceEnabled" type="checkbox"> Face detection</label>
+    <label><input id="faceRecognitionEnabled" type="checkbox"> Face recognition</label>
+    <label><input id="safetyEnabled" type="checkbox" checked> Temporal collapse / low-posture / unattended-object safety</label>
+    <label>Unattended-object delay (seconds) <input id="unattendedSeconds" type="number" min="2" max="600" value="8"></label>
+    <label><input id="fightEnabled" type="checkbox" checked> Possible fight / altercation</label>
+    <label><input id="sceneCrowdSurgeEnabled" type="checkbox"> Crowd surge — whole frame (no zone required)</label>
+    <label><input id="cameraIntegrityEnabled" type="checkbox" checked> Camera freeze / obstruction / blur monitoring</label>
+    <label><input id="poseEnabled" type="checkbox" checked> 17-keypoint pose enrichment</label>
+    <label><input id="fireSmokeEnabled" type="checkbox" checked> Trained fire / smoke detection</label>
+    <label><input id="audioEnabled" type="checkbox" checked> Live audio anomaly + AudioSet classification</label>
+    <label><input id="nightModeEnabled" type="checkbox"> Low-light enhancement</label>
+    <label>Low-light method
+      <select id="nightModeMethod">
+        <option value="clahe">CLAHE (recommended)</option>
+        <option value="gamma">Gamma correction</option>
+        <option value="normalize">Brightness normalization</option>
+      </select>
+    </label>
+    <label>Brightness threshold <input id="nightModeThreshold" type="number" min="1" max="254" value="55"></label>
+  </fieldset>
+  <div class="dialog-actions">
+    <button id="testFeed" class="btn btn-muted" type="button">Test phone stream</button>
+    <button id="saveFeed" class="btn btn-primary">Save</button>
+  </div>
+  <small id="feedHint"></small>
+</dialog>
+
+<script src="/static/app.js?v=multimodal-suite-2"></script>
+</body>
+</html>
