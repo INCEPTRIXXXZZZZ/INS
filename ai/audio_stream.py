@@ -111,15 +111,23 @@ class FFmpegAudioWorker:
     def stop(self):
         self.running = False
         self._stop_event.set()
-        if self.process is not None:
+        proc_lock = getattr(self, "_process_lock", None)
+        if proc_lock is not None:
+            with proc_lock:
+                proc = self.process
+        else:
+            proc = self.process
+        if proc is not None:
             try:
-                self.process.terminate()
-            except Exception:
-                pass
+                proc.terminate()
+            except OSError as exc:
+                print(f"[Audio] terminate failed for {self.camera_id}: {exc}")
         if self.thread:
             self.thread.join(timeout=3)
 
     def _run(self):
+        if not hasattr(self, "_process_lock"):
+            self._process_lock = threading.Lock()
         try:
             import imageio_ffmpeg
             executable = imageio_ffmpeg.get_ffmpeg_exe()
@@ -135,11 +143,13 @@ class FFmpegAudioWorker:
                 if self.source_type == "rtsp" and self.uri.lower().startswith(("rtsp://", "rtsps://")):
                     command += ["-rtsp_transport", "tcp"]
                 command += ["-i", self.uri, "-vn", "-ac", "1", "-ar", str(self.sample_rate), "-f", "s16le", "pipe:1"]
-                self.process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=flags)
+                proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=flags)
+                with self._process_lock:
+                    self.process = proc
                 self.status = "listening"
                 decoded_windows = 0
                 while self.running:
-                    raw = self.process.stdout.read(byte_count)
+                    raw = proc.stdout.read(byte_count)
                     if not raw:
                         break
                     observed_at = time.monotonic() - len(raw) / (2 * self.sample_rate) / 2
@@ -169,27 +179,31 @@ class FFmpegAudioWorker:
                         self.output.put_nowait(event)
                     except queue.Full:
                         pass
-                if self.process is not None:
-                    if self.process.poll() is None:
-                        self.process.kill()
-                    self.process.wait(timeout=3)
-                    self.process.stdout.close()
+                with self._process_lock:
+                    proc = self.process
                     self.process = None
+                if proc is not None:
+                    if proc.poll() is None:
+                        proc.kill()
+                    proc.wait(timeout=3)
+                    proc.stdout.close()
                 if not self.running:
                     break
                 if self.source_type == "file":
                     self.status = "no audio track" if decoded_windows == 0 else "audio ended; waiting for video loop"
                     break
-                self.status = "looping audio" if self.source_type == "file" else "reconnecting audio"
+                self.status = "reconnecting audio"
                 self._stop_event.wait(2.0)
         except Exception as error:
             self.status = f"error: {error}"
         finally:
             self.running = False
-            if self.process is not None:
-                try:
-                    self.process.kill()
-                    self.process.wait(timeout=3)
-                except Exception:
-                    pass
+            with self._process_lock:
+                proc = self.process
                 self.process = None
+            if proc is not None:
+                try:
+                    proc.kill()
+                    proc.wait(timeout=3)
+                except (OSError, subprocess.SubprocessError) as exc:
+                    print(f"[Audio] cleanup failed for {self.camera_id}: {exc}")

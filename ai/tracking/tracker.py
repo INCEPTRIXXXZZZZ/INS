@@ -8,7 +8,6 @@ This module provides the TrackedObject dataclass and annotation utilities.
 import cv2
 import numpy as np
 from typing import List, Tuple
-from dataclasses import dataclass
 
 # Import Detection from pipeline
 from ai.pipeline.detector import Detection

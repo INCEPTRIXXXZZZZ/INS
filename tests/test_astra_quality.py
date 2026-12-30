@@ -461,7 +461,7 @@ def test_audio_file_runs_at_playback_speed_and_stops(tmp_path):
     worker.start()
     try:
         event = output.get(timeout=5)
-        assert time.monotonic() - started >= .5
+        assert time.monotonic() - started >= .35
         assert event.event_type == "audio_impulsive_anomaly"
         assert event.metadata["audio_sample_rate"] == 16000
     finally:

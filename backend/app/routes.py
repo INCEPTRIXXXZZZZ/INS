@@ -72,7 +72,7 @@ async def get_cameras():
 
 @router.post("/cameras")
 async def add_camera(camera: dict = Body(...)):
-    try: return _camera_manager.add_camera(camera)
+    try: return await asyncio.to_thread(_camera_manager.add_camera, camera)
     except ValueError as error: raise HTTPException(status_code=422, detail=str(error))
 
 @router.get("/camera-catalog")
@@ -85,7 +85,7 @@ async def get_camera_config(camera_id: str):
 
 @router.put("/cameras/{camera_id}")
 async def update_camera(camera_id: str, changes: dict = Body(...)):
-    try: return _camera_manager.update_camera(camera_id, changes)
+    try: return await asyncio.to_thread(_camera_manager.update_camera, camera_id, changes)
     except KeyError: raise HTTPException(status_code=404, detail="Camera not found")
     except ValueError as error: raise HTTPException(status_code=422, detail=str(error))
 
@@ -110,25 +110,25 @@ async def test_camera_source(payload: dict = Body(...)):
 
 @router.post("/cameras/{camera_id}/activate")
 async def activate_camera(camera_id: str):
-    try: return _camera_manager.activate_camera(camera_id)
+    try: return await asyncio.to_thread(_camera_manager.activate_camera, camera_id)
     except KeyError: raise HTTPException(status_code=404, detail="Camera not found")
 
 
 @router.post("/cameras/{camera_id}/deactivate")
 async def deactivate_camera(camera_id: str):
-    try: return _camera_manager.deactivate_camera(camera_id)
+    try: return await asyncio.to_thread(_camera_manager.deactivate_camera, camera_id)
     except KeyError: raise HTTPException(status_code=404, detail="Camera not found")
 
 
 @router.post("/cameras/{camera_id}/restart")
 async def restart_camera(camera_id: str):
-    try: return _camera_manager.restart_camera(camera_id)
+    try: return await asyncio.to_thread(_camera_manager.restart_camera, camera_id)
     except KeyError: raise HTTPException(status_code=404, detail="Camera not found")
 
 
 @router.delete("/cameras/{camera_id}")
 async def remove_camera(camera_id: str):
-    try: return _camera_manager.remove_camera(camera_id)
+    try: return await asyncio.to_thread(_camera_manager.remove_camera, camera_id)
     except KeyError: raise HTTPException(status_code=404, detail="Camera not found")
 
 
@@ -432,7 +432,10 @@ def _mjpeg(camera_id: str | None):
     async def frames():
         previous = None
         while True:
-            state = _get_camera(camera_id)
+            try:
+                state = _get_camera(camera_id)
+            except HTTPException:
+                return
             frame = state.get("latest_frame_jpeg")
             if frame and frame is not previous:
                 previous = frame

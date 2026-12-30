@@ -27,7 +27,7 @@ def test_sustained_motion_rejects_jitter_but_keeps_fast_travel(tmp_path, monkeyp
         path = tmp_path / "zones.json"
         path.write_text(json.dumps({"zones": [], "lines": [], "rules": {"after_hours": {"enabled": False}}}))
         engine = ZoneManager(str(path))
-        monkeypatch.setattr("ai.zones.zone_manager.time.time", lambda: clock[0])
+        monkeypatch.setattr("ai.zones.zone_manager.time.monotonic", lambda: clock[0])
         evaluate = engine.check_intrusions
     events = []
     for index in range(100):

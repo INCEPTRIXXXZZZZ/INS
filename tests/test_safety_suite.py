@@ -186,7 +186,7 @@ def test_zone_stopped_vehicle_crowd_surge_and_directional_counts(tmp_path, monke
     path = tmp_path / "zones.json"
     path.write_text(json.dumps(config))
     clock = Clock(10)
-    monkeypatch.setattr("ai.zones.zone_manager.time.time", clock)
+    monkeypatch.setattr("ai.zones.zone_manager.time.monotonic", clock)
     manager = ZoneManager(str(path), "cam")
     manager.check_intrusions([vehicle(20, (250, 250))])
     clock.set(10.2); manager.check_intrusions([vehicle(20, (250, 250))])
@@ -214,7 +214,7 @@ def test_crowd_surge_requires_dense_coherent_temporal_motion(tmp_path, monkeypat
     path = tmp_path / "crowd.json"
     path.write_text(json.dumps(config))
     clock = Clock(20)
-    monkeypatch.setattr("ai.zones.zone_manager.time.time", clock)
+    monkeypatch.setattr("ai.zones.zone_manager.time.monotonic", clock)
     manager = ZoneManager(str(path), "cam")
 
     def crowd(offset):
@@ -259,7 +259,7 @@ def test_tailgating_and_climbing_optional_rules_use_temporal_crossing_cues(tmp_p
     path = tmp_path / "boundary.json"
     path.write_text(json.dumps(config))
     clock = Clock(30)
-    monkeypatch.setattr("ai.zones.zone_manager.time.time", clock)
+    monkeypatch.setattr("ai.zones.zone_manager.time.monotonic", clock)
     manager = ZoneManager(str(path), "cam")
     manager.check_intrusions([person(40, (100, 90, 150, 190)), person(41, (200, 90, 250, 190))])
     clock.set(30.5)
@@ -282,7 +282,7 @@ def test_repeat_visit_is_session_track_pattern_not_identity_claim(tmp_path, monk
     path = tmp_path / "repeat.json"
     path.write_text(json.dumps(config))
     clock = Clock(40)
-    monkeypatch.setattr("ai.zones.zone_manager.time.time", clock)
+    monkeypatch.setattr("ai.zones.zone_manager.time.monotonic", clock)
     manager = ZoneManager(str(path), "cam")
     inside = person(50, (100, 80, 150, 200))
     outside = person(50, (400, 80, 450, 200))
@@ -307,7 +307,7 @@ def test_route_deviation_requires_prior_corridor_presence_and_grace_time(tmp_pat
     path = tmp_path / "route.json"
     path.write_text(json.dumps(config))
     clock = Clock(50)
-    monkeypatch.setattr("ai.zones.zone_manager.time.time", clock)
+    monkeypatch.setattr("ai.zones.zone_manager.time.monotonic", clock)
     manager = ZoneManager(str(path), "cam")
     inside = person(60, (100, 80, 150, 200))
     outside = person(60, (380, 80, 430, 200))

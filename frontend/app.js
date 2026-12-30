@@ -26,8 +26,38 @@ const drawer = $('eventDrawer');
 const feedSelect = $('gridLayout');
 let lastSmartFocusAt = 0;
 let clipPollGeneration = 0;
+let wsConnected = false;
+let wsRetryAttempt = 0;
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
+}
+
+function showToast(message, type = 'info') {
+  let host = document.getElementById('toastContainer');
+  if (!host) {
+    host = document.createElement('div');
+    host.id = 'toastContainer';
+    host.className = 'toast-container';
+    document.body.appendChild(host);
+  }
+  const el = document.createElement('div');
+  el.className = `toast toast-${type}`;
+  el.textContent = String(message ?? '');
+  host.appendChild(el);
+  setTimeout(() => { el.classList.add('toast-hide'); setTimeout(() => el.remove(), 300); }, 4000);
+}
+
+function isNewStatus(status) {
+  const s = String(status || '').toUpperCase();
+  return s === 'NEW' || s === 'UNREVIEWED';
+}
+
+function updateAlertIndicators() {
+  $('eventCount').textContent = events.length;
+  const newCount = events.filter(x => isNewStatus(x.status)).length;
+  $('alertCountInd').textContent = newCount;
+  const alertDot = $('indAlerts')?.querySelector('.dot');
+  if (alertDot) alertDot.className = `dot ${newCount > 0 ? 'dot-red' : 'dot-green'}`;
 }
 
 async function requestJson(path, options = {}) {
@@ -108,26 +138,44 @@ async function loadCameras() {
   const indCam = $('indCameras');
   indCam.querySelector('.dot').className = `dot ${cameras.length && online === cameras.length ? 'dot-green' : (online > 0 ? 'dot-amber' : 'dot-red')}`;
 
-  // Render camera grid
-  grid.innerHTML = cameras.map(c => {
+  // Patch camera grid in-place to preserve live MJPEG streams and Smart Focus order
+  const desiredIds = new Set(cameras.map(c => c.camera_id));
+  grid.querySelectorAll('.camera-tile').forEach(tile => {
+    if (!desiredIds.has(tile.dataset.camera)) tile.remove();
+  });
+
+  cameras.forEach(c => {
     const isRunning = c.status === 'running';
     const statusClass = isRunning ? 'online' : (c.preview_only ? 'preview' : 'offline');
-    const statusLabel = isRunning ? (c.ai_active ? 'AI ACTIVE' : 'PREVIEW') : c.status?.toUpperCase() || 'OFFLINE';
-    return `<button class="camera-tile ${c.camera_id === selectedCamera ? 'focused' : ''}" data-camera="${c.camera_id}">
-      <div class="tile-header">
-        <span class="cam-name">${c.name || c.camera_id}</span>
-        <span class="cam-status ${statusClass}">${statusLabel}</span>
-      </div>
-      <img class="tile-video" src="/live/mjpeg/${c.camera_id}" alt="${c.camera_id}" loading="lazy">
-      <div class="tile-footer">
-        <span>${c.resolution || '—'} · ${c.source_type}</span>
-        <span class="ai-fps" id="metric-${c.camera_id}">— FPS</span>
-      </div>
-    </button>`;
-  }).join('');
-
-  document.querySelectorAll('.camera-tile').forEach(t => {
-    t.onclick = () => focusCamera(t.dataset.camera);
+    const statusLabel = isRunning ? (c.ai_active ? 'AI ACTIVE' : 'PREVIEW') : String(c.status || 'OFFLINE').toUpperCase();
+    let tile = Array.from(grid.querySelectorAll('.camera-tile')).find(el => el.dataset.camera === c.camera_id);
+    if (!tile) {
+      tile = document.createElement('button');
+      tile.className = 'camera-tile';
+      tile.dataset.camera = c.camera_id;
+      tile.innerHTML = `
+        <div class="tile-header">
+          <span class="cam-name"></span>
+          <span class="cam-status"></span>
+        </div>
+        <img class="tile-video" src="/live/mjpeg/${encodeURIComponent(c.camera_id)}" alt="${escapeHtml(c.camera_id)}" loading="lazy">
+        <div class="tile-footer">
+          <span class="tile-meta"></span>
+          <span class="ai-fps" id="metric-${escapeHtml(c.camera_id)}">— FPS</span>
+        </div>`;
+      tile.onclick = () => focusCamera(c.camera_id);
+      grid.appendChild(tile);
+    }
+    tile.classList.toggle('focused', c.camera_id === selectedCamera);
+    const nameEl = tile.querySelector('.cam-name');
+    if (nameEl) nameEl.textContent = c.name || c.camera_id;
+    const statusEl = tile.querySelector('.cam-status');
+    if (statusEl) {
+      statusEl.className = `cam-status ${statusClass}`;
+      statusEl.textContent = statusLabel;
+    }
+    const metaEl = tile.querySelector('.tile-meta');
+    if (metaEl) metaEl.textContent = `${c.resolution || '—'} · ${c.source_type || 'unknown'}`;
   });
 
   // Populate incident filter
@@ -135,7 +183,7 @@ async function loadCameras() {
   if (filterCam) {
     const current = filterCam.value;
     filterCam.innerHTML = '<option value="">All Cameras</option>' +
-      cameraCatalog.map(c => `<option value="${c.camera_id}">${c.name || c.camera_id}</option>`).join('');
+      cameraCatalog.map(c => `<option value="${escapeHtml(c.camera_id)}">${escapeHtml(c.name || c.camera_id)}</option>`).join('');
     filterCam.value = current;
   }
 }
@@ -260,29 +308,25 @@ function addEvent(e, fresh = true) {
   events.unshift(e);
   if (events.length > 200) events = events.slice(0, 200);
 
-  $('eventCount').textContent = events.length;
-  const newCount = events.filter(x => x.status === 'NEW' || x.status === 'unreviewed').length;
-  $('alertCountInd').textContent = newCount;
-  const alertDot = $('indAlerts').querySelector('.dot');
-  alertDot.className = `dot ${newCount > 0 ? 'dot-red' : 'dot-green'}`;
+  updateAlertIndicators();
 
   eventsList.querySelector('.empty-state')?.remove();
 
   const sev = String(e.severity).toLowerCase();
   const card = document.createElement('div');
-  card.className = `event-card sev-${sev}`;
+  card.className = `event-card sev-${escapeHtml(sev)}`;
   card.dataset.eventId = e.event_id;
 
   const statusClass = e.status === 'NEW' ? 'status-new' :
     (e.status === 'ACKNOWLEDGED' ? 'status-acknowledged' : 'status-resolved');
 
   card.innerHTML = `
-    <div class="event-severity">${e.severity}</div>
-    <div class="event-title">${e.explanation}</div>
+    <div class="event-severity">${escapeHtml(e.severity)}</div>
+    <div class="event-title">${escapeHtml(e.explanation)}</div>
     <div class="event-meta">
-      <span class="cam-tag">${e.camera_id}</span>
+      <span class="cam-tag">${escapeHtml(e.camera_id)}</span>
       <span>${new Date(e.timestamp_utc).toLocaleTimeString()}</span>
-      <span class="event-status-badge ${statusClass}">${e.status}</span>
+      <span class="event-status-badge ${statusClass}">${escapeHtml(e.status)}</span>
     </div>`;
 
   card.onclick = () => openDrawer(e);
@@ -298,7 +342,7 @@ function addEvent(e, fresh = true) {
 }
 
 function flashCamera(cameraId) {
-  const tile = document.querySelector(`[data-camera="${cameraId}"]`);
+  const tile = Array.from(document.querySelectorAll('.camera-tile')).find(el => el.dataset.camera === cameraId);
   if (!tile) return;
   tile.classList.add('alert-flash');
   setTimeout(() => tile.classList.remove('alert-flash'), 2500);
@@ -308,6 +352,7 @@ function flashCamera(cameraId) {
 
 function openDrawer(e) {
   delete drawer.dataset.incidentId;
+  delete drawer.dataset.incidentEventIds;
   const sev = String(e.severity).toLowerCase();
   $('drawerTitle').textContent = e.explanation;
 
@@ -320,32 +365,33 @@ function openDrawer(e) {
   const signals = metadata.contributing_signals || [e.event_type];
   const cues = metadata.cues || {};
   const bbox = metadata.track_context?.bbox;
+  const safeId = escapeHtml(e.event_id);
 
   $('drawerBody').innerHTML = `
-    <div class="detail-row"><span class="label">Severity</span><span class="value" style="color:${sevColors[sev] || 'var(--text)'}">${e.severity} · score ${e.score ?? '—'}</span></div>
-    <div class="detail-row"><span class="label">Event Type</span><span class="value">${e.event_type || '—'}</span></div>
-    <div class="detail-row"><span class="label">Camera</span><span class="value">${e.camera_id}</span></div>
+    <div class="detail-row"><span class="label">Severity</span><span class="value" style="color:${sevColors[sev] || 'var(--text)'}">${escapeHtml(e.severity)} · score ${escapeHtml(e.score ?? '—')}</span></div>
+    <div class="detail-row"><span class="label">Event Type</span><span class="value">${escapeHtml(e.event_type || '—')}</span></div>
+    <div class="detail-row"><span class="label">Camera</span><span class="value">${escapeHtml(e.camera_id)}</span></div>
     <div class="detail-row"><span class="label">Timestamp</span><span class="value">${new Date(e.timestamp_utc).toLocaleString()}</span></div>
-    <div class="detail-row"><span class="label">Track ID</span><span class="value">${e.track_id ?? '—'}</span></div>
-    <div class="detail-row"><span class="label">Object Type</span><span class="value">${e.object_type || '—'}</span></div>
-    <div class="detail-row"><span class="label">Zone</span><span class="value">${e.zone_id || '—'}</span></div>
-    <div class="detail-row"><span class="label">Status</span><span class="value">${e.status}</span></div>
-    ${metadata.incident_id ? `<div class="detail-row"><span class="label">Incident</span><span class="value">${metadata.incident_id} · ${metadata.correlated_event_count || 1} signal(s)</span></div>` : ''}
-    ${bbox ? `<div class="detail-row"><span class="label">Evidence box</span><span class="value">x1 ${bbox[0]}, y1 ${bbox[1]}, x2 ${bbox[2]}, y2 ${bbox[3]}</span></div>` : ''}
+    <div class="detail-row"><span class="label">Track ID</span><span class="value">${escapeHtml(e.track_id ?? '—')}</span></div>
+    <div class="detail-row"><span class="label">Object Type</span><span class="value">${escapeHtml(e.object_type || '—')}</span></div>
+    <div class="detail-row"><span class="label">Zone</span><span class="value">${escapeHtml(e.zone_id || '—')}</span></div>
+    <div class="detail-row"><span class="label">Status</span><span class="value">${escapeHtml(e.status)}</span></div>
+    ${metadata.incident_id ? `<div class="detail-row"><span class="label">Incident</span><span class="value">${escapeHtml(metadata.incident_id)} · ${escapeHtml(metadata.correlated_event_count || 1)} signal(s)</span></div>` : ''}
+    ${bbox ? `<div class="detail-row"><span class="label">Evidence box</span><span class="value">x1 ${escapeHtml(bbox[0])}, y1 ${escapeHtml(bbox[1])}, x2 ${escapeHtml(bbox[2])}, y2 ${escapeHtml(bbox[3])}</span></div>` : ''}
     ${priorityReasons.length ? `<div class="evidence-annotation"><strong>Why this was prioritized</strong><ul>${priorityReasons.map(reason => `<li>${escapeHtml(reason)}</li>`).join('')}</ul></div>` : ''}
-    ${signals.length ? `<div class="evidence-annotation"><strong>Incident timeline signals</strong><div>${signals.map((signal, index) => `<span class="cam-tag">${index + 1}. ${signal}</span>`).join(' ')}</div></div>` : ''}
-    ${Object.keys(cues).length ? `<div class="evidence-annotation"><strong>Observed cues</strong><div>${Object.entries(cues).map(([key, value]) => `${key.replaceAll('_', ' ')}: ${value ?? '—'}`).join(' · ')}</div></div>` : ''}
-    ${metadata.claim_limit ? `<p class="camera-ai-notice">Limit: ${metadata.claim_limit}</p>` : ''}
-    ${snapshot ? `<img class="evidence-img" src="${snapshot}" alt="Evidence snapshot" onerror="this.style.display='none'">` : ''}
-    ${clip ? `<div id="evidenceClipArea" data-event-id="${e.event_id}"><small style="color:var(--text-3)">Encoding the post-event buffer…</small></div>` : ''}
+    ${signals.length ? `<div class="evidence-annotation"><strong>Incident timeline signals</strong><div>${signals.map((signal, index) => `<span class="cam-tag">${index + 1}. ${escapeHtml(signal)}</span>`).join(' ')}</div></div>` : ''}
+    ${Object.keys(cues).length ? `<div class="evidence-annotation"><strong>Observed cues</strong><div>${Object.entries(cues).map(([key, value]) => `${escapeHtml(key.replaceAll('_', ' '))}: ${escapeHtml(value ?? '—')}`).join(' · ')}</div></div>` : ''}
+    ${metadata.claim_limit ? `<p class="camera-ai-notice">Limit: ${escapeHtml(metadata.claim_limit)}</p>` : ''}
+    ${snapshot ? `<img class="evidence-img" src="${escapeHtml(snapshot)}" alt="Evidence snapshot" onerror="this.style.display='none'">` : ''}
+    ${clip ? `<div id="evidenceClipArea" data-event-id="${safeId}"><small style="color:var(--text-3)">Encoding the post-event buffer…</small></div>` : ''}
     <label style="display:block;margin-top:12px;color:var(--text-3);font-size:12px">Operator note
       <textarea id="operatorNote" maxlength="1000" placeholder="Optional factual note">${escapeHtml(e.operator_note)}</textarea>
     </label>
-    ${e.evidence_path ? `<button id="localSummaryBtn" class="btn btn-secondary btn-sm" onclick="requestLocalSummary('${e.event_id}')">Ask local vision for summary</button><p id="localSummary" style="color:var(--text-3);font-size:11px;margin-top:4px"></p>` : ''}
+    ${e.evidence_path ? `<button id="localSummaryBtn" class="btn btn-secondary btn-sm" onclick="requestLocalSummary('${safeId}')">Ask local vision for summary</button><p id="localSummary" style="color:var(--text-3);font-size:11px;margin-top:4px"></p>` : ''}
     <div class="drawer-actions">
-      ${e.status === 'NEW' ? `<button class="btn btn-green" onclick="updateEventStatus('${e.event_id}','acknowledge')">Acknowledge</button>` : ''}
-      ${e.status !== 'RESOLVED' ? `<button class="btn btn-primary" onclick="updateEventStatus('${e.event_id}','resolve')">Resolve</button>
-      <button class="btn btn-muted btn-sm" onclick="updateEventStatus('${e.event_id}','false-positive')">False Positive</button>` : ''}
+      ${e.status === 'NEW' ? `<button class="btn btn-green" onclick="updateEventStatus('${safeId}','acknowledge')">Acknowledge</button>` : ''}
+      ${e.status !== 'RESOLVED' ? `<button class="btn btn-primary" onclick="updateEventStatus('${safeId}','resolve')">Resolve</button>
+      <button class="btn btn-muted btn-sm" onclick="updateEventStatus('${safeId}','false-positive')">False Positive</button>` : ''}
     </div>`;
 
   drawer.classList.add('open');
@@ -358,7 +404,7 @@ async function waitForEvidenceClip(eventId, clipPath) {
     const area = $('evidenceClipArea');
     if (!area || area.dataset.eventId !== eventId || generation !== clipPollGeneration) return;
     try {
-      const response = await fetch(`${API}/events/${eventId}/clip-status?t=${Date.now()}`);
+      const response = await fetch(`${API}/events/${encodeURIComponent(eventId)}/clip-status?t=${Date.now()}`);
       const result = await response.json();
       if (generation !== clipPollGeneration || $('evidenceClipArea') !== area) return;
       if (result.state === 'failed') {
@@ -366,7 +412,7 @@ async function waitForEvidenceClip(eventId, clipPath) {
         return;
       }
       if (response.ok && result.ready) {
-        area.innerHTML = `<video class="evidence-video" controls preload="metadata" src="${clipPath}?t=${Date.now()}"></video><small style="color:var(--green)">Evidence clip ready · ${(result.size_bytes / 1048576).toFixed(1)} MB</small>`;
+        area.innerHTML = `<video class="evidence-video" controls preload="metadata" src="${escapeHtml(clipPath)}?t=${Date.now()}"></video><small style="color:var(--green)">Evidence clip ready · ${(result.size_bytes / 1048576).toFixed(1)} MB</small>`;
         return;
       }
     } catch { }
@@ -386,26 +432,39 @@ async function updateEventStatus(id, action) {
   const incidentId = drawer.dataset.incidentId;
   if (incidentId && ['acknowledge', 'resolve'].includes(action)) {
     try {
-      const updated = await requestJson(`/incidents/${incidentId}/${action}`, {
+      const updated = await requestJson(`/incidents/${encodeURIComponent(incidentId)}/${action}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ operator_note: note })
       });
       events.forEach(event => { if (updated.event_ids.includes(event.event_id)) event.status = updated.status; });
-      $('alertCountInd').textContent = events.filter(event => event.status === 'NEW').length;
+      updateAlertIndicators();
       closeDrawer();
       await renderIncidents();
-    } catch (error) { alert(error.message); }
+    } catch (error) { showToast(error.message, 'error'); }
     return;
   }
-  const r = await fetch(`${API}/events/${id}/${action}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ operator_note: note })
-  });
-  if (r.ok) {
-    const updated = await r.json();
+  if (incidentId && action === 'false-positive') {
+    const linkedIds = (drawer.dataset.incidentEventIds || id).split(',').filter(Boolean);
+    try {
+      await Promise.all(linkedIds.map(eventId =>
+        requestJson(`/events/${encodeURIComponent(eventId)}/false-positive`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ operator_note: note })
+        })
+      ));
+      events.forEach(event => { if (linkedIds.includes(event.event_id)) event.status = 'RESOLVED'; });
+      updateAlertIndicators();
+      closeDrawer();
+      await renderIncidents();
+    } catch (error) { showToast(error.message, 'error'); }
+    return;
+  }
+  try {
+    const updated = await requestJson(`/events/${encodeURIComponent(id)}/${action}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ operator_note: note })
+    });
     const ev = events.find(x => x.event_id === id);
     if (ev) Object.assign(ev, updated);
-    // Re-render the card in event list
-    const card = document.querySelector(`[data-event-id="${id}"]`);
+    const card = Array.from(document.querySelectorAll('.event-card')).find(el => el.dataset.eventId === id);
     if (card) {
       const badge = card.querySelector('.event-status-badge');
       if (badge) {
@@ -413,9 +472,9 @@ async function updateEventStatus(id, action) {
         badge.className = `event-status-badge ${updated.status === 'NEW' ? 'status-new' : (updated.status === 'ACKNOWLEDGED' ? 'status-acknowledged' : 'status-resolved')}`;
       }
     }
-    $('alertCountInd').textContent = events.filter(x => x.status === 'NEW').length;
+    updateAlertIndicators();
     closeDrawer();
-  }
+  } catch (error) { showToast(`Could not update event: ${error.message}`, 'error'); }
 }
 
 async function requestLocalSummary(id) {
@@ -426,14 +485,14 @@ async function requestLocalSummary(id) {
   const generation = clipPollGeneration;
   out.textContent = 'Analyzing incident with local vision…';
   try {
-    let result = await requestJson(`/events/${id}/local-summary?background=true`, { method: 'POST' });
+    let result = await requestJson(`/events/${encodeURIComponent(id)}/local-summary?background=true`, { method: 'POST' });
     const deadline = Date.now() + 120000;
     while (result.status === 'pending' && Date.now() < deadline) {
       if (!out.isConnected || generation !== clipPollGeneration) return;
       out.textContent = `Local vision is loading/analyzing; first use may take up to 90 seconds. Evidence summary: ${result.summary}`;
       await new Promise(resolve => setTimeout(resolve, 1200));
       if (!out.isConnected || generation !== clipPollGeneration) return;
-      result = await requestJson(`/events/${id}/local-summary`);
+      result = await requestJson(`/events/${encodeURIComponent(id)}/local-summary`);
     }
     if (!out.isConnected || generation !== clipPollGeneration) return;
     out.textContent = `${result.fallback ? 'Evidence summary (not an AI image description): ' : 'AI single-frame description — verify: '}${result.summary}${result.reason ? ` (${result.reason})` : ''}`;
@@ -478,14 +537,25 @@ async function loadHistory() {
 function connectWebSocket() {
   const ws = new WebSocket(`${API.replace('http', 'ws')}/live/events`);
   ws.onopen = () => {
+    wsConnected = true;
+    wsRetryAttempt = 0;
     const ind = $('indWs');
     ind.querySelector('.dot').className = 'dot dot-green';
   };
-  ws.onmessage = m => addEvent(JSON.parse(m.data));
-  ws.onclose = () => {
+  ws.onmessage = m => {
+    try { addEvent(JSON.parse(m.data)); } catch { }
+  };
+  ws.onerror = () => {
+    wsConnected = false;
     const ind = $('indWs');
     ind.querySelector('.dot').className = 'dot dot-red';
-    setTimeout(connectWebSocket, 3000);
+  };
+  ws.onclose = () => {
+    wsConnected = false;
+    const ind = $('indWs');
+    ind.querySelector('.dot').className = 'dot dot-red';
+    const delay = Math.min(30000, 1000 * Math.pow(2, wsRetryAttempt++));
+    setTimeout(connectWebSocket, delay);
   };
 }
 
@@ -514,12 +584,12 @@ async function renderIncidents() {
       const sev = String(e.severity).toLowerCase();
       const sevColor = { critical: 'var(--red)', high: 'var(--red)', medium: 'var(--amber)', warning: 'var(--amber)', low: 'var(--blue)', info: 'var(--text-3)' }[sev] || 'var(--text-3)';
       const statusClass = e.status === 'NEW' ? 'status-new' : (e.status === 'ACKNOWLEDGED' ? 'status-acknowledged' : 'status-resolved');
-      return `<div class="incident-row" onclick="openIncident('${e.incident_id}')">
+      return `<div class="incident-row" onclick="openIncident('${escapeHtml(e.incident_id)}')">
         <span>${new Date(e.last_seen).toLocaleTimeString()}</span>
-        <span>${e.camera_id}</span>
-        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${e.title} · ${e.event_count} signal(s)</span>
-        <span><span class="sev-dot" style="background:${sevColor}"></span>${e.severity}</span>
-        <span class="event-status-badge ${statusClass}">${e.status}</span>
+        <span>${escapeHtml(e.camera_id)}</span>
+        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(e.title)} · ${escapeHtml(e.event_count)} signal(s)</span>
+        <span><span class="sev-dot" style="background:${sevColor}"></span>${escapeHtml(e.severity)}</span>
+        <span class="event-status-badge ${statusClass}">${escapeHtml(e.status)}</span>
         <span style="color:var(--text-3)">${e.evidence_path ? '📎' : ''}</span>
       </div>`;
     }).join('')}
@@ -528,7 +598,7 @@ async function renderIncidents() {
 
 async function openIncident(incidentId) {
   try {
-    const incident = await (await fetch(`${API}/incidents/${incidentId}`)).json();
+    const incident = await requestJson(`/incidents/${encodeURIComponent(incidentId)}`);
     const primary = (incident.events || []).sort((a, b) => Number(b.score || 0) - Number(a.score || 0))[0];
     if (primary) {
       primary.metadata = { ...(primary.metadata || {}), incident_summary: incident.summary,
@@ -536,12 +606,12 @@ async function openIncident(incidentId) {
         correlated_event_count: incident.event_count };
       openDrawer(primary);
       drawer.dataset.incidentId = incidentId;
+      drawer.dataset.incidentEventIds = (incident.event_ids || [primary.event_id]).join(',');
     }
   } catch (error) { showToast(`Could not load incident: ${error.message}`, 'error'); }
 }
 
 // Global lookup for onclick
-window._evMap = {};
 window.openDrawer = openDrawer;
 window.openIncident = openIncident;
 window.updateEventStatus = updateEventStatus;
@@ -554,22 +624,16 @@ window.requestLocalSummary = requestLocalSummary;
 
 $('clearHistoryBtn').onclick = async () => {
   if (!confirm('Clear all incident and event history? Evidence files and the tamper-evident audit log will be retained.')) return;
-  const response = await fetch(`${API}/incidents?confirm=true`, { method: 'DELETE' });
-  const result = await response.json();
-  if (!response.ok) { alert(result.detail || 'Could not clear history.'); return; }
-  events = [];
-  eventsList.innerHTML = '<p class="empty-state">No incidents yet.</p>';
-  $('eventCount').textContent = '0';
-  $('alertCountInd').textContent = '0';
-  $('footEvents').textContent = '0 events';
-  await renderIncidents();
-  alert(`Cleared ${result.incidents_cleared} incidents and ${result.events_cleared} events. Evidence was retained.`);
+  try {
+    const result = await requestJson('/incidents?confirm=true', { method: 'DELETE' });
+    events = [];
+    eventsList.innerHTML = '<p class="empty-state">No incidents yet.</p>';
+    updateAlertIndicators();
+    $('footEvents').textContent = '0 events';
+    await renderIncidents();
+    showToast(`Cleared ${result.incidents_cleared} incidents and ${result.events_cleared} events.`, 'success');
+  } catch (error) { showToast(error.message || 'Could not clear history.', 'error'); }
 };
-
-// Keep event map updated
-function updateEventMap() {
-  events.forEach(e => { window._evMap[e.event_id] = e; });
-}
 
 // ════════════════ CAMERAS PAGE ════════════════
 
@@ -704,33 +768,35 @@ async function renderHealthPage() {
     ]);
 
     $('healthCards').innerHTML = `
-      <div class="health-card"><div class="hc-label">System</div><div class="hc-value" style="color:var(--green)">ONLINE</div><div class="hc-sub">${sys.gpu_name || 'CPU Mode'}</div></div>
-      <div class="health-card"><div class="hc-label">Cameras</div><div class="hc-value">${sys.online_cameras ?? 0}/${sys.camera_count ?? 0}</div><div class="hc-sub">active</div></div>
-      <div class="health-card"><div class="hc-label">CPU</div><div class="hc-value">${sys.cpu_percent ?? '—'}%</div></div>
-      <div class="health-card"><div class="hc-label">RAM</div><div class="hc-value">${sys.ram_mb ?? '—'}</div><div class="hc-sub">MB</div></div>
-      <div class="health-card"><div class="hc-label">GPU</div><div class="hc-value">${sys.gpu_utilization_percent ?? '—'}%</div><div class="hc-sub">${sys.gpu_memory_used_mb ?? '—'} / ${sys.gpu_total_mb ?? '—'} MB VRAM</div></div>
-      <div class="health-card"><div class="hc-label">Events</div><div class="hc-value">${sys.event_count ?? 0}</div><div class="hc-sub">total recorded</div></div>`;
+      <div class="health-card"><div class="hc-label">System</div><div class="hc-value" style="color:var(--green)">ONLINE</div><div class="hc-sub">${escapeHtml(sys.gpu_name || 'CPU Mode')}</div></div>
+      <div class="health-card"><div class="hc-label">Cameras</div><div class="hc-value">${escapeHtml(sys.online_cameras ?? 0)}/${escapeHtml(sys.camera_count ?? 0)}</div><div class="hc-sub">active</div></div>
+      <div class="health-card"><div class="hc-label">CPU</div><div class="hc-value">${escapeHtml(sys.cpu_percent ?? '—')}%</div></div>
+      <div class="health-card"><div class="hc-label">RAM</div><div class="hc-value">${escapeHtml(sys.ram_mb ?? '—')}</div><div class="hc-sub">MB</div></div>
+      <div class="health-card"><div class="hc-label">GPU</div><div class="hc-value">${escapeHtml(sys.gpu_utilization_percent ?? '—')}%</div><div class="hc-sub">${escapeHtml(sys.gpu_memory_used_mb ?? '—')} / ${escapeHtml(sys.gpu_total_mb ?? '—')} MB VRAM</div></div>
+      <div class="health-card"><div class="hc-label">Events</div><div class="hc-value">${escapeHtml(sys.event_count ?? 0)}</div><div class="hc-sub">total recorded</div></div>`;
 
     $('healthAlertList').innerHTML = healthAlerts.length
-      ? healthAlerts.map(alert => `<div class="conn-card"><div class="conn-dot" style="background:${alert.severity === 'HIGH' ? 'var(--red)' : 'var(--amber)'}"></div><div><div class="conn-label">${alert.camera_id} · ${String(alert.type).replaceAll('_', ' ').toUpperCase()}</div><div class="conn-detail">${alert.reason}</div></div></div>`).join('')
+      ? healthAlerts.map(alert => `<div class="conn-card"><div class="conn-dot" style="background:${alert.severity === 'HIGH' ? 'var(--red)' : 'var(--amber)'}"></div><div><div class="conn-label">${escapeHtml(alert.camera_id)} · ${escapeHtml(String(alert.type).replaceAll('_', ' ').toUpperCase())}</div><div class="conn-detail">${escapeHtml(alert.reason)}</div></div></div>`).join('')
       : '<div class="conn-card"><div class="conn-dot" style="background:var(--green)"></div><div><div class="conn-label">No active degradation</div><div class="conn-detail">All monitored thresholds are currently healthy.</div></div></div>';
 
     $('healthTable').innerHTML = `
       <div class="ht-row header"><span>Camera</span><span>Status</span><span>Input FPS</span><span>AI FPS</span><span>Last Frame</span><span>Analytics</span></div>
       ${healthArr.map(h => `<div class="ht-row">
-        <span>${h.name || h.camera_id}</span>
-        <span style="color:${h.source_status === 'running' ? 'var(--green)' : 'var(--red)'}">${(h.source_status || 'offline').toUpperCase()}</span>
-        <span>${h.input_fps ?? '—'}</span>
-        <span>${h.ai_fps ?? '—'}</span>
+        <span>${escapeHtml(h.name || h.camera_id)}</span>
+        <span style="color:${h.source_status === 'running' ? 'var(--green)' : 'var(--red)'}">${escapeHtml((h.source_status || 'offline').toUpperCase())}</span>
+        <span>${escapeHtml(h.input_fps ?? '—')}</span>
+        <span>${escapeHtml(h.ai_fps ?? '—')}</span>
         <span>${h.last_frame_utc ? new Date(h.last_frame_utc).toLocaleTimeString() : '—'}</span>
-        <span style="font-size:10px;color:var(--text-3)">${Object.entries(h.analytics_status || {}).map(([k, v]) => `${k}:${v}`).join(' · ') || '—'}</span>
+        <span style="font-size:10px;color:var(--text-3)">${escapeHtml(Object.entries(h.analytics_status || {}).map(([k, v]) => `${k}:${v}`).join(' · ') || '—')}</span>
       </div>`).join('')}`;
 
+    const dbHealthy = !healthAlerts.some(a => a.type === 'database_write_error');
+    const aiActiveCount = Number(sys.ai_camera_count ?? 0);
     $('connectivityStatus').innerHTML = `
-      <div class="conn-card"><div class="conn-dot" style="background:var(--green)"></div><div><div class="conn-label">WebSocket</div><div class="conn-detail">Live event stream</div></div></div>
-      <div class="conn-card"><div class="conn-dot" style="background:${c2.operational ? 'var(--green)' : (c2.enabled ? 'var(--red)' : 'var(--text-3)')}"></div><div><div class="conn-label">C2 Upstream</div><div class="conn-detail">${c2.operational ? 'Connected & syncing' : (c2.enabled ? `OFFLINE — ${c2.outbox?.pending ?? 0} pending` : 'Disabled')}</div></div></div>
-      <div class="conn-card"><div class="conn-dot" style="background:var(--green)"></div><div><div class="conn-label">SQLite</div><div class="conn-detail">Local event store healthy</div></div></div>
-      <div class="conn-card"><div class="conn-dot" style="background:var(--green)"></div><div><div class="conn-label">Local AI</div><div class="conn-detail">Edge inference active</div></div></div>`;
+      <div class="conn-card"><div class="conn-dot" style="background:${wsConnected ? 'var(--green)' : 'var(--red)'}"></div><div><div class="conn-label">WebSocket</div><div class="conn-detail">${wsConnected ? 'Live event stream connected' : 'Disconnected — retrying'}</div></div></div>
+      <div class="conn-card"><div class="conn-dot" style="background:${c2.operational ? 'var(--green)' : (c2.enabled ? 'var(--red)' : 'var(--text-3)')}"></div><div><div class="conn-label">C2 Upstream</div><div class="conn-detail">${c2.operational ? 'Connected & syncing' : (c2.enabled ? `OFFLINE — ${escapeHtml(c2.outbox?.pending ?? 0)} pending` : 'Disabled')}</div></div></div>
+      <div class="conn-card"><div class="conn-dot" style="background:${dbHealthy ? 'var(--green)' : 'var(--red)'}"></div><div><div class="conn-label">SQLite</div><div class="conn-detail">${dbHealthy ? 'Local event store healthy' : 'Database write error detected'}</div></div></div>
+      <div class="conn-card"><div class="conn-dot" style="background:${aiActiveCount > 0 ? 'var(--green)' : 'var(--amber)'}"></div><div><div class="conn-label">Local AI</div><div class="conn-detail">${aiActiveCount > 0 ? `${escapeHtml(aiActiveCount)} active AI feed(s)` : 'No active AI feeds'}</div></div></div>`;
   } catch (e) { console.warn('Health page error', e); }
 }
 
@@ -745,37 +811,41 @@ async function loadWatchlist() {
     $('plateList').innerHTML = `
       <div class="wl-row header"><span>Plate</span><span>Category</span><span>Notes</span><span>Actions</span></div>
       ${plates.map(p => `<div class="wl-row">
-        <span style="font-weight:600;font-family:monospace">${p.plate}</span>
-        <span><span class="event-status-badge ${p.category === 'watchlist' ? 'status-new' : 'status-resolved'}">${(p.category || 'watchlist').toUpperCase()}</span></span>
-        <span style="color:var(--text-3)">${p.notes || '—'}</span>
-        <span><button class="btn btn-sm btn-danger" onclick="removePlate('${p.plate}')">Remove</button></span>
+        <span style="font-weight:600;font-family:monospace">${escapeHtml(p.plate)}</span>
+        <span><span class="event-status-badge ${p.category === 'watchlist' ? 'status-new' : 'status-resolved'}">${escapeHtml((p.category || 'watchlist').toUpperCase())}</span></span>
+        <span style="color:var(--text-3)">${escapeHtml(p.notes || '—')}</span>
+        <span><button class="btn btn-sm btn-danger" onclick="removePlate('${escapeHtml(p.plate)}')">Remove</button></span>
       </div>`).join('') || '<p class="empty-state">No plates in watchlist.</p>'}`;
     $('personList').innerHTML = `
       <div class="wl-row header"><span>Name</span><span>Category</span><span>Reference</span><span>Actions</span></div>
       ${persons.map(person => `<div class="wl-row">
-        <span style="font-weight:600">${person.display_name}</span>
-        <span><span class="event-status-badge ${person.category === 'WATCHLIST' ? 'status-new' : 'status-resolved'}">${person.category}</span></span>
-        <span style="color:var(--text-3)">${person.consent_reference} · ${person.embedding_count} sample(s)</span>
-        <span><button class="btn btn-sm btn-danger" onclick="removePerson('${person.person_id}')">Remove</button></span>
+        <span style="font-weight:600">${escapeHtml(person.display_name)}</span>
+        <span><span class="event-status-badge ${person.category === 'WATCHLIST' ? 'status-new' : 'status-resolved'}">${escapeHtml(person.category)}</span></span>
+        <span style="color:var(--text-3)">${escapeHtml(person.consent_reference)} · ${escapeHtml(person.embedding_count)} sample(s)</span>
+        <span><button class="btn btn-sm btn-danger" onclick="removePerson('${escapeHtml(person.person_id)}')">Remove</button></span>
       </div>`).join('') || '<p class="empty-state">No people enrolled yet.</p>'}`;
-  } catch { }
+  } catch (error) { showToast(`Could not load watchlist: ${error.message}`, 'error'); }
 }
 
 $('addPlateBtn').onclick = async () => {
   const plate = $('newPlate').value.trim().toUpperCase();
   if (!plate) return;
-  await fetch(`${API}/watchlist/plates/${encodeURIComponent(plate)}`, {
-    method: 'PUT', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ category: $('newPlateCategory').value, notes: $('newPlateNote').value.trim() || null, active: true })
-  });
-  $('newPlate').value = '';
-  $('newPlateNote').value = '';
-  loadWatchlist();
+  try {
+    await requestJson(`/watchlist/plates/${encodeURIComponent(plate)}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ category: $('newPlateCategory').value, notes: $('newPlateNote').value.trim() || null, active: true })
+    });
+    $('newPlate').value = '';
+    $('newPlateNote').value = '';
+    loadWatchlist();
+  } catch (error) { showToast(`Could not add plate: ${error.message}`, 'error'); }
 };
 
 window.removePlate = async (plate) => {
-  await fetch(`${API}/watchlist/plates/${encodeURIComponent(plate)}`, { method: 'DELETE' });
-  loadWatchlist();
+  try {
+    await requestJson(`/watchlist/plates/${encodeURIComponent(plate)}`, { method: 'DELETE' });
+    loadWatchlist();
+  } catch (error) { showToast(`Could not remove plate: ${error.message}`, 'error'); }
 };
 
 $('enrollPersonBtn').onclick = async () => {
@@ -811,8 +881,10 @@ $('enrollPersonBtn').onclick = async () => {
 
 window.removePerson = async personId => {
   if (!confirm('Remove this person and all local face embeddings?')) return;
-  const response = await fetch(`${API}/face-gallery/persons/${encodeURIComponent(personId)}`, { method: 'DELETE' });
-  if (response.ok) loadWatchlist();
+  try {
+    await requestJson(`/face-gallery/persons/${encodeURIComponent(personId)}`, { method: 'DELETE' });
+    loadWatchlist();
+  } catch (error) { showToast(`Could not remove person: ${error.message}`, 'error'); }
 };
 
 // ════════════════ RULES PAGE ════════════════
@@ -820,12 +892,13 @@ window.removePerson = async personId => {
 async function renderRulesPage() {
   const container = $('rulesContent');
   container.innerHTML = '';
+  const list = cameraCatalog.length ? cameraCatalog : cameras;
 
-  for (const c of cameras) {
+  for (const c of list) {
     try {
-      const zones = await (await fetch(`${API}/cameras/${c.camera_id}/zones`)).json();
+      const zones = await (await fetch(`${API}/cameras/${encodeURIComponent(c.camera_id)}/zones`)).json();
       const rules = zones.rules || {};
-      const config = await (await fetch(`${API}/cameras/${c.camera_id}/config`)).json();
+      const config = await (await fetch(`${API}/cameras/${encodeURIComponent(c.camera_id)}/config`)).json();
       const analytics = config.analytics || {};
 
       const ruleItems = [
@@ -855,9 +928,9 @@ async function renderRulesPage() {
       ];
 
       container.innerHTML += `<div class="rules-card">
-        <h3>${c.name || c.camera_id}</h3>
+        <h3>${escapeHtml(c.name || c.camera_id)}</h3>
         ${ruleItems.map(r => `<div class="rule-item">
-          <span>${r.name}</span>
+          <span>${escapeHtml(r.name)}</span>
           <span class="rule-toggle"><span class="active-dot ${r.active ? 'rule-active' : 'rule-inactive'}"></span>${r.active ? 'Enabled' : 'Disabled'}</span>
         </div>`).join('')}
         <div style="margin-top:10px">
@@ -910,20 +983,26 @@ async function openZoneEditor() {
     drawZoneCanvas();
     $('zoneDialog').showModal();
   };
-  zoneImage.src = `${API}/live/frame/${selectedCamera}?t=${Date.now()}`;
+  zoneImage.onerror = () => {
+    showToast(`Could not load camera frame for ${selectedCamera}.`, 'error');
+  };
+  zoneImage.src = `${API}/live/frame/${encodeURIComponent(selectedCamera)}?t=${Date.now()}`;
 }
 
 function drawZoneCanvas() {
   if (!zoneImage) return;
+  const isLine = $('boundaryMode').value === 'line';
   const canvas = $('zoneCanvas');
   const c = canvas.getContext('2d');
   c.drawImage(zoneImage, 0, 0);
   if (!zonePoints.length) return;
   c.beginPath();
   zonePoints.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
-  if (zonePoints.length > 2) c.closePath();
-  c.fillStyle = 'rgba(240,68,85,.22)';
-  c.fill();
+  if (!isLine && zonePoints.length > 2) {
+    c.closePath();
+    c.fillStyle = 'rgba(240,68,85,.22)';
+    c.fill();
+  }
   c.strokeStyle = '#f04455';
   c.lineWidth = Math.max(2, canvas.width / 500);
   c.stroke();
@@ -933,7 +1012,9 @@ function drawZoneCanvas() {
     c.fillStyle = '#fff';
     c.fill();
   });
-  $('zoneHint').textContent = `${zonePoints.length} point(s). Use at least 3 for polygon.`;
+  $('zoneHint').textContent = isLine
+    ? `${zonePoints.length} point(s). Use 2 points for a tripwire line.`
+    : `${zonePoints.length} point(s). Use at least 3 for a polygon.`;
 }
 
 $('zoneCanvas').onclick = e => {
@@ -948,7 +1029,21 @@ $('zoneCanvas').onclick = e => {
 $('zoneClose').onclick = () => $('zoneDialog').close();
 $('undoPoint').onclick = () => { zonePoints.pop(); drawZoneCanvas(); };
 $('clearPoints').onclick = () => { zonePoints = []; drawZoneCanvas(); };
-$('boundaryMode').onchange = () => { zonePoints = []; $('zoneName').value = $('boundaryMode').value === 'line' ? 'Virtual Boundary' : 'Restricted Area'; drawZoneCanvas(); };
+$('boundaryMode').onchange = () => {
+  const isLine = $('boundaryMode').value === 'line';
+  const existing = isLine ? zoneConfig?.lines?.[0] : zoneConfig?.zones?.[0];
+  if (isLine && existing?.start && existing?.end) {
+    zonePoints = [[...existing.start], [...existing.end]];
+    $('zoneName').value = existing.name || 'Virtual Boundary';
+  } else if (!isLine && existing?.points?.length) {
+    zonePoints = existing.points.map(p => [...p]);
+    $('zoneName').value = existing.name || 'Restricted Area';
+  } else {
+    zonePoints = [];
+    $('zoneName').value = isLine ? 'Virtual Boundary' : 'Restricted Area';
+  }
+  drawZoneCanvas();
+};
 
 $('saveZone').onclick = async () => {
   const isLine = $('boundaryMode').value === 'line';
@@ -956,8 +1051,19 @@ $('saveZone').onclick = async () => {
     $('zoneHint').textContent = `Add at least ${isLine ? 2 : 3} points.`;
     return;
   }
-  if (isLine) zoneConfig.lines = [{ id: 'boundary_line_1', name: $('zoneName').value.trim() || 'Virtual Boundary', start: zonePoints[0], end: zonePoints[1], direction: 'any' }];
-  else zoneConfig.zones = [{ id: 'configured_zone_1', name: $('zoneName').value.trim() || 'Configured Area', type: $('zoneType').value, points: zonePoints }];
+  if (isLine) {
+    const existingLines = Array.isArray(zoneConfig.lines) ? [...zoneConfig.lines] : [];
+    const updatedLine = { ...(existingLines[0] || { id: 'boundary_line_1', direction: 'any' }), name: $('zoneName').value.trim() || 'Virtual Boundary', start: zonePoints[0], end: zonePoints[1] };
+    if (existingLines.length) existingLines[0] = updatedLine;
+    else existingLines.push(updatedLine);
+    zoneConfig.lines = existingLines;
+  } else {
+    const existingZones = Array.isArray(zoneConfig.zones) ? [...zoneConfig.zones] : [];
+    const updatedZone = { ...(existingZones[0] || { id: 'configured_zone_1' }), name: $('zoneName').value.trim() || 'Configured Area', type: $('zoneType').value, points: zonePoints };
+    if (existingZones.length) existingZones[0] = updatedZone;
+    else existingZones.push(updatedZone);
+    zoneConfig.zones = existingZones;
+  }
   zoneConfig.rules ||= {};
   zoneConfig.rules.after_hours = { ...(zoneConfig.rules.after_hours || {}), enabled: $('afterHoursEnabled').checked, start: $('afterHoursStart').value || '22:00', end: $('afterHoursEnd').value || '05:00', object_classes: ['person', 'vehicle'], cooldown_seconds: 60, event_type: 'after_hours_movement' };
   zoneConfig.rules.wrong_direction = { ...(zoneConfig.rules.wrong_direction || {}), enabled: $('wrongDirectionEnabled').checked, vector: [Number($('directionX').value) || 0, Number($('directionY').value) || 0], cosine_threshold: -0.5, min_observations: 3, min_duration_seconds: 0.5, cooldown_seconds: 60, event_type: 'wrong_direction' };
@@ -1074,23 +1180,31 @@ $('saveFeed').onclick = async () => {
     }
   };
   if (!id || !payload.source_uri) { $('feedHint').textContent = 'Camera ID and source are required.'; return; }
-  const response = await fetch(editingCameraId ? `${API}/cameras/${editingCameraId}` : `${API}/cameras`, {
-    method: editingCameraId ? 'PUT' : 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  });
-  const result = await response.json();
-  if (response.ok) {
-    $('feedHint').textContent = 'Saved successfully.';
-    setTimeout(() => { $('addDialog').close(); loadCameras(); }, 700);
-  } else $('feedHint').textContent = result.detail || 'Could not save feed.';
+  const saveBtn = $('saveFeed');
+  if (saveBtn) saveBtn.disabled = true;
+  try {
+    const response = await fetch(editingCameraId ? `${API}/cameras/${encodeURIComponent(editingCameraId)}` : `${API}/cameras`, {
+      method: editingCameraId ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const result = await response.json();
+    if (response.ok) {
+      $('feedHint').textContent = 'Saved successfully.';
+      setTimeout(() => { $('addDialog').close(); loadCameras().then(() => { if ($('page-cameras')?.classList.contains('active')) renderCamerasPage(); }); }, 700);
+    } else $('feedHint').textContent = result.detail || 'Could not save feed.';
+  } catch (error) {
+    $('feedHint').textContent = `Could not save feed: ${error.message}`;
+  } finally {
+    if (saveBtn) saveBtn.disabled = false;
+  }
 };
 
 async function refreshLocalVideos() {
   try {
     const videos = await (await fetch(`${API}/media/videos`)).json();
     $('localVideoPicker').innerHTML = '<option value="">Choose a local video…</option>' +
-      videos.map(v => `<option value="${v.source_uri}">${v.name}</option>`).join('');
+      videos.map(v => `<option value="${escapeHtml(v.source_uri)}">${escapeHtml(v.name)}</option>`).join('');
   } catch { }
 }
 
@@ -1116,5 +1230,4 @@ $('localVideoPicker').onchange = () => {
   setInterval(loadCameras, 12000);
   setInterval(pollC2, 5000);
   setInterval(pollAudit, 15000);
-  setInterval(updateEventMap, 2000);
 })();

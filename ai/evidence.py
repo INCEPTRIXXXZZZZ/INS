@@ -7,7 +7,6 @@ import time
 import subprocess
 from collections import deque
 from pathlib import Path
-from typing import Deque, Dict, List, Tuple
 
 import cv2
 import numpy as np

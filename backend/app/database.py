@@ -96,6 +96,11 @@ class Database:
         await self._db.execute(INCIDENT_TABLE_SQL)
         await self._db.execute(SIGHTINGS_TABLE_SQL)
         await self._db.execute("CREATE INDEX IF NOT EXISTS idx_sightings_identity_time ON identity_sightings(identity_kind, identity_value, timestamp_utc)")
+        await self._db.execute("CREATE INDEX IF NOT EXISTS idx_events_timestamp_utc ON events(timestamp_utc DESC)")
+        await self._db.execute("CREATE INDEX IF NOT EXISTS idx_events_camera_time ON events(camera_id, timestamp_utc DESC)")
+        await self._db.execute("CREATE INDEX IF NOT EXISTS idx_events_sync_state ON events(sync_state)")
+        await self._db.execute("CREATE INDEX IF NOT EXISTS idx_incidents_last_seen ON incidents(last_seen DESC)")
+        await self._db.execute("CREATE INDEX IF NOT EXISTS idx_incidents_camera_status ON incidents(camera_id, status)")
         await self._create_face_gallery_tables()
         await self._ensure_columns()
         await self._ensure_watchlist_columns()
@@ -200,6 +205,8 @@ class Database:
         incident = await self.get_incident(incident_id)
         if incident is None:
             return None
+        if incident.get("status") == "RESOLVED" and status == "ACKNOWLEDGED":
+            return incident
         field = "acknowledged_at" if status == "ACKNOWLEDGED" else "resolved_at"
         await self._db.execute(f"UPDATE incidents SET status=?, {field}=?, operator_note=COALESCE(?,operator_note) WHERE incident_id=?",
                                (status, timestamp_utc, operator_note, incident_id))
@@ -478,6 +485,11 @@ class SyncDatabase:
         self._db.execute(INCIDENT_TABLE_SQL)
         self._db.execute(SIGHTINGS_TABLE_SQL)
         self._db.execute("CREATE INDEX IF NOT EXISTS idx_sightings_identity_time ON identity_sightings(identity_kind, identity_value, timestamp_utc)")
+        self._db.execute("CREATE INDEX IF NOT EXISTS idx_events_timestamp_utc ON events(timestamp_utc DESC)")
+        self._db.execute("CREATE INDEX IF NOT EXISTS idx_events_camera_time ON events(camera_id, timestamp_utc DESC)")
+        self._db.execute("CREATE INDEX IF NOT EXISTS idx_events_sync_state ON events(sync_state)")
+        self._db.execute("CREATE INDEX IF NOT EXISTS idx_incidents_last_seen ON incidents(last_seen DESC)")
+        self._db.execute("CREATE INDEX IF NOT EXISTS idx_incidents_camera_status ON incidents(camera_id, status)")
         self._create_face_gallery_tables()
         watchlist_columns = {row[1] for row in self._db.execute("PRAGMA table_info(plate_watchlist)").fetchall()}
         if "enabled" not in watchlist_columns: self._db.execute("ALTER TABLE plate_watchlist ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1")
