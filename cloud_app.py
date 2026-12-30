@@ -7,6 +7,7 @@ native libsqlite3 so it runs cleanly on Cloud Run Starter Tier's python313
 
 from __future__ import annotations
 
+import html
 import json
 import os
 import threading
@@ -39,14 +40,50 @@ def _load_json(path: Path, default: Any) -> Any:
         return default
 
 
+def _initial_cameras() -> dict[str, dict]:
+    data = _load_json(CAMERAS_FILE, {"cameras": []})
+    items = data.get("cameras", []) if isinstance(data, dict) else []
+    return {str(c["camera_id"]): dict(c) for c in items if isinstance(c, dict) and c.get("camera_id")}
+
+
+def _initial_zones(cams: dict[str, dict]) -> dict[str, dict]:
+    result: dict[str, dict] = {}
+    for cid, cfg in cams.items():
+        path = _safe_zone_path(cfg)
+        result[cid] = _load_json(path, {"camera_id": cid, "zones": [], "lines": [], "rules": {}})
+    return result
+
+
+def _safe_zone_path(cfg: dict) -> Path:
+    raw = str(cfg.get("zone_config") or "").strip()
+    if raw:
+        candidate = (PROJECT_ROOT / raw).resolve()
+        if candidate.is_relative_to(PROJECT_ROOT.resolve()) and candidate.exists():
+            return candidate
+    return DEFAULT_ZONES_FILE
+
+
 _store_lock = threading.Lock()
-_store: dict[str, dict[str, dict]] = {"events": {}, "plates": {}, "persons": {}}
+_base_cams = _initial_cameras()
+_store: dict[str, Any] = {
+    "events": {},
+    "plates": {},
+    "persons": {},
+    "cameras": _base_cams,
+    "zones": _initial_zones(_base_cams),
+    "active_ids": [cid for cid, c in _base_cams.items() if c.get("enabled")][:4],
+}
+if not _store["active_ids"]:
+    _store["active_ids"] = list(_base_cams.keys())[:4]
+
 if STATE_PATH.exists():
     _loaded = _load_json(STATE_PATH, {})
     if isinstance(_loaded, dict):
-        for _key in ("events", "plates", "persons"):
+        for _key in ("events", "plates", "persons", "cameras", "zones"):
             if isinstance(_loaded.get(_key), dict):
                 _store[_key] = _loaded[_key]
+        if isinstance(_loaded.get("active_ids"), list):
+            _store["active_ids"] = _loaded["active_ids"]
 
 
 def _save_store() -> None:
@@ -60,41 +97,57 @@ def _save_store() -> None:
 _ws_clients: list[WebSocket] = []
 
 
-def _camera_registry() -> list[dict]:
-    data = _load_json(CAMERAS_FILE, {"cameras": []})
-    return data.get("cameras", []) if isinstance(data, dict) else []
-
-
-def _camera_state(cfg: dict) -> dict:
+def _camera_state(cfg: dict, is_active: bool = False) -> dict:
+    cid = str(cfg.get("camera_id"))
     return {
-        "camera_id": cfg.get("camera_id"),
-        "name": cfg.get("name") or cfg.get("camera_id"),
+        "camera_id": cid,
+        "name": cfg.get("name") or cid,
         "source_type": cfg.get("source_type", "file"),
         "source_uri": cfg.get("source_uri", ""),
         "zone_config": cfg.get("zone_config", ""),
-        "resolution": cfg.get("resolution", "Cloud Preview"),
+        "resolution": cfg.get("resolution", "Cloud Standby"),
         "priority": cfg.get("priority", "NORMAL"),
         "ai_target_fps": cfg.get("ai_target_fps", 0),
-        "status": "cloud_standby",
-        "source_status": "cloud_standby",
+        "enabled": bool(cfg.get("enabled", False)),
+        "status": "running" if is_active else "saved",
+        "source_status": "cloud_standby" if is_active else "saved",
         "ai_active": False,
         "preview_only": True,
         "input_fps": 0,
         "display_fps": 0,
         "ai_fps": 0,
-        "last_error": "Cloud Command Center mode — connect an RTX/CUDA edge node for live YOLO inference.",
+        "visible_face_count": 0,
+        "crowd_surge_status": "cloud standby",
+        "last_error": "Cloud Command Center mode — connect an RTX/CUDA edge node for live YOLO26 video inference.",
         "last_frame_utc": None,
         "analytics_status": {"cloud_mode": "standby"},
     }
 
 
-def _safe_zone_path(cfg: dict) -> Path:
-    raw = str(cfg.get("zone_config") or "").strip()
-    if raw:
-        candidate = (PROJECT_ROOT / raw).resolve()
-        if candidate.is_relative_to(PROJECT_ROOT.resolve()) and candidate.exists():
-            return candidate
-    return DEFAULT_ZONES_FILE
+def _standby_svg(cfg: dict) -> bytes:
+    name = html.escape(str(cfg.get("name") or cfg.get("camera_id") or "Camera"))
+    cid = html.escape(str(cfg.get("camera_id") or ""))
+    src_type = html.escape(str(cfg.get("source_type") or "file").upper())
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <g stroke="#334155" stroke-width="1" opacity="0.35">
+    <line x1="0" y1="90" x2="640" y2="90"/><line x1="0" y1="180" x2="640" y2="180"/><line x1="0" y1="270" x2="640" y2="270"/>
+    <line x1="160" y1="0" x2="160" y2="360"/><line x1="320" y1="0" x2="320" y2="360"/><line x1="480" y1="0" x2="480" y2="360"/>
+  </g>
+  <rect x="20" y="20" width="142" height="26" rx="13" fill="#0f172a" stroke="#f59e0b" stroke-width="1.2"/>
+  <circle cx="34" cy="33" r="4" fill="#f59e0b"/>
+  <text x="45" y="37" fill="#fde68a" font-family="system-ui,Segoe UI,sans-serif" font-size="11" font-weight="700">CLOUD STANDBY</text>
+  <text x="320" y="168" text-anchor="middle" fill="#f8fafc" font-family="system-ui,Segoe UI,sans-serif" font-size="22" font-weight="700">{name}</text>
+  <text x="320" y="196" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace,Menlo,monospace" font-size="13">{cid} · {src_type}</text>
+  <text x="320" y="228" text-anchor="middle" fill="#64748b" font-family="system-ui,Segoe UI,sans-serif" font-size="12">Connect an RTX/CUDA edge node for live video &amp; YOLO26 inference</text>
+</svg>"""
+    return svg.encode("utf-8")
 
 
 app = FastAPI(
@@ -129,6 +182,11 @@ if FRONTEND_DIR.is_dir():
     app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
 
 
+@app.get("/favicon.ico")
+async def favicon():
+    return Response(status_code=204)
+
+
 @app.get("/")
 async def serve_dashboard():
     index_file = FRONTEND_DIR / "index.html"
@@ -145,15 +203,16 @@ async def healthz():
 @app.get("/system/status")
 @app.get("/health/system")
 async def health_system():
-    cams = _camera_registry()
     with _store_lock:
+        cam_count = len(_store["cameras"])
+        active_count = len(_store["active_ids"])
         event_count = len(_store["events"])
     return {
         "status": "online",
         "mode": "cloud_command_center",
         "gpu_name": "Cloud Run (CPU — Edge AI runs on GPU host)",
-        "camera_count": len(cams),
-        "online_cameras": 0,
+        "camera_count": cam_count,
+        "online_cameras": active_count,
         "ai_camera_count": 0,
         "max_active_ai_cameras": _load_json(CAMERAS_FILE, {}).get("max_active_ai_cameras", 2),
         "event_count": event_count,
@@ -167,7 +226,9 @@ async def health_system():
 
 @app.get("/health/cameras")
 async def health_cameras():
-    return [_camera_state(cfg) for cfg in _camera_registry()]
+    with _store_lock:
+        active = set(_store["active_ids"])
+        return [_camera_state(cfg, cid in active) for cid, cfg in _store["cameras"].items()]
 
 
 @app.get("/health/alerts")
@@ -192,30 +253,140 @@ async def audit_verify():
     return {"valid": True, "mode": "cloud_command_center", "records": 0}
 
 
+@app.get("/rule-templates")
+async def rule_templates():
+    return [
+        {"id": "gate", "name": "Gate Tripwire", "description": "Directional entry/exit line crossing"},
+        {"id": "restricted", "name": "Restricted Zone", "description": "Polygon intrusion & loitering"},
+        {"id": "road", "name": "Road / Vehicle", "description": "Stopped vehicle & wrong-direction cues"},
+    ]
+
+
 @app.get("/cameras")
 async def list_cameras():
-    return [_camera_state(cfg) for cfg in _camera_registry()]
+    with _store_lock:
+        active = set(_store["active_ids"])
+        return [_camera_state(cfg, cid in active) for cid, cfg in _store["cameras"].items() if cid in active]
 
 
 @app.get("/camera-catalog")
 async def camera_catalog():
-    return [_camera_state(cfg) for cfg in _camera_registry()]
+    with _store_lock:
+        active = set(_store["active_ids"])
+        return [_camera_state(cfg, cid in active) for cid, cfg in _store["cameras"].items()]
+
+
+@app.post("/cameras")
+async def add_camera(camera: dict = Body(...)):
+    cid = str(camera.get("camera_id") or "").strip()
+    if not cid:
+        raise HTTPException(status_code=422, detail="camera_id is required")
+    with _store_lock:
+        if cid in _store["cameras"]:
+            raise HTTPException(status_code=422, detail=f"Camera '{cid}' already exists")
+        _store["cameras"][cid] = dict(camera, camera_id=cid)
+        _store["zones"].setdefault(cid, {"camera_id": cid, "zones": [], "lines": [], "rules": {}})
+        if cid not in _store["active_ids"]:
+            _store["active_ids"].append(cid)
+        _save_store()
+        return _camera_state(_store["cameras"][cid], True)
+
+
+@app.put("/cameras/{camera_id}")
+async def update_camera(camera_id: str, changes: dict = Body(...)):
+    with _store_lock:
+        cfg = _store["cameras"].get(camera_id)
+        if cfg is None:
+            raise HTTPException(status_code=404, detail="Camera not found")
+        cfg.update(changes)
+        cfg["camera_id"] = camera_id
+        _save_store()
+        return _camera_state(cfg, camera_id in _store["active_ids"])
+
+
+@app.delete("/cameras/{camera_id}")
+async def remove_camera(camera_id: str):
+    with _store_lock:
+        if camera_id not in _store["cameras"]:
+            raise HTTPException(status_code=404, detail="Camera not found")
+        _store["cameras"].pop(camera_id, None)
+        _store["zones"].pop(camera_id, None)
+        _store["active_ids"] = [c for c in _store["active_ids"] if c != camera_id]
+        _save_store()
+    return {"deleted": True, "camera_id": camera_id}
+
+
+@app.post("/cameras/test-source")
+async def test_source(payload: dict = Body(...)):
+    uri = str(payload.get("source_uri") or "").strip()
+    if not uri:
+        raise HTTPException(status_code=422, detail="source_uri is required")
+    return {
+        "ok": False,
+        "detail": "Direct camera stream probing is disabled in Cloud Standby mode. Register the feed and connect an RTX/CUDA edge node to stream live video.",
+    }
+
+
+@app.post("/cameras/{camera_id}/activate")
+async def activate_camera(camera_id: str):
+    with _store_lock:
+        cfg = _store["cameras"].get(camera_id)
+        if cfg is None:
+            raise HTTPException(status_code=404, detail="Camera not found")
+        if camera_id not in _store["active_ids"]:
+            _store["active_ids"].append(camera_id)
+        _save_store()
+        return _camera_state(cfg, True)
+
+
+@app.post("/cameras/{camera_id}/deactivate")
+async def deactivate_camera(camera_id: str):
+    with _store_lock:
+        cfg = _store["cameras"].get(camera_id)
+        if cfg is None:
+            raise HTTPException(status_code=404, detail="Camera not found")
+        _store["active_ids"] = [c for c in _store["active_ids"] if c != camera_id]
+        _save_store()
+        return _camera_state(cfg, False)
+
+
+@app.post("/cameras/{camera_id}/restart")
+async def restart_camera(camera_id: str):
+    with _store_lock:
+        cfg = _store["cameras"].get(camera_id)
+        if cfg is None:
+            raise HTTPException(status_code=404, detail="Camera not found")
+        if camera_id not in _store["active_ids"]:
+            _store["active_ids"].append(camera_id)
+        _save_store()
+        return _camera_state(cfg, True)
 
 
 @app.get("/cameras/{camera_id}/config")
 async def get_camera_config(camera_id: str):
-    for cfg in _camera_registry():
-        if cfg.get("camera_id") == camera_id:
-            return cfg
-    raise HTTPException(status_code=404, detail="Camera not found")
+    with _store_lock:
+        cfg = _store["cameras"].get(camera_id)
+        if cfg is None:
+            raise HTTPException(status_code=404, detail="Camera not found")
+        return cfg
 
 
 @app.get("/cameras/{camera_id}/zones")
 async def get_camera_zones(camera_id: str):
-    for cfg in _camera_registry():
-        if cfg.get("camera_id") == camera_id:
-            return _load_json(_safe_zone_path(cfg), {"camera_id": camera_id, "zones": [], "lines": [], "rules": {}})
-    raise HTTPException(status_code=404, detail="Camera not found")
+    with _store_lock:
+        if camera_id not in _store["cameras"]:
+            raise HTTPException(status_code=404, detail="Camera not found")
+        return _store["zones"].get(camera_id, {"camera_id": camera_id, "zones": [], "lines": [], "rules": {}})
+
+
+@app.put("/cameras/{camera_id}/zones")
+async def save_camera_zones(camera_id: str, config: dict = Body(...)):
+    with _store_lock:
+        if camera_id not in _store["cameras"]:
+            raise HTTPException(status_code=404, detail="Camera not found")
+        _store["zones"][camera_id] = config
+        _save_store()
+        return {"saved": True, "camera_id": camera_id, "zones": len(config.get("zones", [])), "lines": len(config.get("lines", []))}
 
 
 @app.get("/media/videos")
@@ -225,8 +396,10 @@ async def list_videos():
 
 @app.get("/live/mjpeg/{camera_id}")
 @app.get("/live/frame/{camera_id}")
-async def no_live_frame(camera_id: str):
-    return Response(status_code=204)
+async def standby_frame(camera_id: str):
+    with _store_lock:
+        cfg = _store["cameras"].get(camera_id) or {"camera_id": camera_id, "name": camera_id, "source_type": "cloud"}
+    return Response(content=_standby_svg(cfg), media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/events")
@@ -234,6 +407,29 @@ async def list_events(limit: int = Query(50, ge=1, le=500)):
     with _store_lock:
         items = sorted(_store["events"].values(), key=lambda e: e.get("timestamp_utc", ""), reverse=True)
     return items[:limit]
+
+
+@app.get("/events/{event_id}")
+async def get_event(event_id: str):
+    with _store_lock:
+        item = _store["events"].get(event_id)
+        if item is None:
+            raise HTTPException(status_code=404, detail="Event not found")
+        return item
+
+
+@app.get("/events/{event_id}/clip-status")
+async def clip_status(event_id: str):
+    return {"ready": False, "state": "failed", "error": "Video clips are recorded on the edge GPU node."}
+
+
+@app.post("/events/{event_id}/local-summary")
+@app.get("/events/{event_id}/local-summary")
+async def local_summary(event_id: str):
+    with _store_lock:
+        item = _store["events"].get(event_id)
+    summary = item["explanation"] if item else "No event details found."
+    return {"status": "done", "fallback": True, "summary": summary, "reason": "Cloud Command Center mode"}
 
 
 @app.post("/events")
@@ -277,6 +473,8 @@ async def update_event(event_id: str, action: str, body: dict = Body(default={})
         item = _store["events"].get(event_id)
         if item is None:
             raise HTTPException(status_code=404, detail="Event not found")
+        if item.get("status") == "RESOLVED" and status == "ACKNOWLEDGED":
+            return item
         item["status"] = status
         if note is not None:
             item["operator_note"] = note
@@ -301,6 +499,37 @@ async def list_incidents(limit: int = Query(200, ge=1, le=500)):
         }
         for r in items
     ]
+
+
+@app.get("/incidents/{incident_id}")
+async def get_incident(incident_id: str):
+    with _store_lock:
+        item = _store["events"].get(incident_id)
+        if item is None:
+            raise HTTPException(status_code=404, detail="Incident not found")
+    return {
+        "incident_id": item["event_id"],
+        "camera_id": item["camera_id"],
+        "last_seen": item["timestamp_utc"],
+        "severity": item["severity"],
+        "status": item["status"],
+        "summary": item["explanation"],
+        "signals": [item["event_type"]],
+        "priority_reasons": [],
+        "event_count": 1,
+        "event_ids": [item["event_id"]],
+        "events": [item],
+    }
+
+
+@app.post("/incidents/{incident_id}/{action}")
+async def update_incident(incident_id: str, action: str, body: dict = Body(default={})):
+    updated = await update_event(incident_id, action, body)
+    return {
+        "incident_id": updated["event_id"],
+        "status": updated["status"],
+        "event_ids": [updated["event_id"]],
+    }
 
 
 @app.delete("/incidents")
