@@ -883,7 +883,20 @@ dialog small { display: block; margin-top: 8px; color: var(--text-3); font-size:
 .live-alerts-actions { display: flex; align-items: center; gap: 8px; }
 .page-header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 800px) {
-  #sidebar { display: none; }
+  #sidebar {
+    position: fixed;
+    top: var(--topbar-h);
+    left: 0;
+    bottom: var(--footer-h);
+    z-index: 250;
+    transform: translateX(-105%);
+    transition: transform 0.22s ease;
+    box-shadow: 10px 0 32px -10px rgba(31, 36, 28, 0.28);
+  }
+  #sidebar.mobile-open {
+    display: flex;
+    transform: translateX(0);
+  }
   .branding .subtitle { display: none; }
   .top-indicators { gap: 8px; }
   .indicator { font-size: 10px; }
@@ -953,6 +966,10 @@ dialog {
 }
 .camera-tile {
   padding: 10px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: visible;
   transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 .camera-tile:hover {
@@ -1394,17 +1411,131 @@ body::before {
   padding: 10px 14px;
   font-size: 14px;
 }
-.drawer-code {
-  display: block;
+/* Premium Add/Edit Camera Dialog Form Layout */
+dialog#addDialog {
+  width: min(680px, 94vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 24px 26px;
+}
+dialog#addDialog .rule-fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  align-items: center;
+  padding: 14px 16px;
+  margin: 14px 0;
+  background: rgba(255, 254, 250, 0.55);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+dialog#addDialog .rule-fieldset legend {
   font-size: 11px;
-  padding: 10px 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--olive);
+  padding: 0 8px;
+}
+dialog#addDialog .rule-fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text);
+  line-height: 1.35;
+}
+dialog#addDialog .rule-fieldset label:has(select),
+dialog#addDialog .rule-fieldset label:has(input[type="number"]) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  font-weight: 600;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+dialog#addDialog .rule-fieldset select,
+dialog#addDialog .rule-fieldset input[type="number"] {
+  width: 100%;
+  margin-top: 0;
+  padding: 8px 12px;
+  height: 36px;
+}
+dialog#addDialog #analyticsPriorityHint {
+  grid-column: 1 / -1;
+  font-size: 11.5px;
+  color: var(--text-2);
+  margin: -2px 0 4px;
+}
+dialog#addDialog .rule-fieldset input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  accent-color: var(--olive);
+  margin: 0;
+}
+@media (max-width: 600px) {
+  dialog#addDialog .rule-fieldset { grid-template-columns: 1fr; }
+}
+
+/* Premium Drawer Info Rows (Zero Raw Code Dumps) */
+.drawer-kv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+.drawer-kv {
+  background: rgba(255, 254, 250, 0.72);
+  border: 1px solid var(--border);
   border-radius: 12px;
-  background: rgba(31, 36, 28, 0.92);
-  color: #f5eed7;
-  overflow-x: auto;
-  white-space: pre-wrap;
+  padding: 10px 12px;
+}
+.drawer-kv-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-2);
+  margin-bottom: 3px;
+}
+.drawer-kv-value {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
   word-break: break-word;
 }
+.drawer-status-card {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--green-dim);
+  border: 1px solid rgba(69, 112, 74, 0.24);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.drawer-status-card.warn {
+  background: var(--gold-soft);
+  border-color: rgba(194, 151, 50, 0.35);
+}
+.drawer-details {
+  margin-top: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: rgba(255, 254, 250, 0.55);
+}
+.drawer-details summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--olive);
+  user-select: none;
+}
+.drawer-details .drawer-code { margin-top: 8px; }
+
 
 
 

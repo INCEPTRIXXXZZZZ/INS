@@ -94,8 +94,19 @@ document.querySelectorAll('.nav-item').forEach(item => {
   });
 });
 
-// Sidebar toggle
-$('sidebarToggle').onclick = () => $('sidebar').classList.toggle('collapsed');
+// Sidebar toggle (supports both desktop collapse and mobile slide-out drawer)
+$('sidebarToggle').onclick = () => {
+  if (window.innerWidth <= 800) {
+    $('sidebar').classList.toggle('mobile-open');
+  } else {
+    $('sidebar').classList.toggle('collapsed');
+  }
+};
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => {
+    if (window.innerWidth <= 800) $('sidebar').classList.remove('mobile-open');
+  });
+});
 
 // Grid layout
 $('gridLayout').onchange = () => {
@@ -1403,6 +1414,35 @@ let hubDataCache = null;
 let hubDatasetsCache = null;
 let hubActiveFilter = 'all';
 
+const PILLAR_LABELS = {
+  streaming_nvr: 'Streaming & NVR',
+  tracking_analytics: 'Tracking & Analytics',
+  night_vision: 'Night Vision',
+  safety_hazards: 'Safety & Hazards',
+  anpr_identity_privacy: 'ANPR & Privacy',
+  audio_intelligence: 'Audio Intelligence',
+  vlm_video_search: 'Video Search',
+};
+
+function prettyPillar(slug) {
+  return PILLAR_LABELS[slug] || String(slug || '').replaceAll('_', ' ');
+}
+
+function prettyTask(slug) {
+  return String(slug || '').replaceAll('_', ' ');
+}
+
+function prettyMode(mode) {
+  return {
+    docker_service: 'Docker Service',
+    python_optional: 'Python Plugin',
+    vendor_optional: 'Optional Module',
+    vendor_cli: 'Discovery Tool',
+    reference_or_docker: 'Reference / Docker',
+    reference: 'Reference Blueprint',
+  }[mode] || String(mode || '').replaceAll('_', ' ');
+}
+
 function hubInstallCommand(m) {
   if (m.pip_package) return `pip install ${m.pip_package}`;
   if (m.mode === 'docker_service') return `docker compose -f docker-compose.integrations.yml up -d ${m.id}`;
@@ -1412,39 +1452,55 @@ function hubInstallCommand(m) {
 function openHubDrawer(m) {
   $('drawerTitle').textContent = m.name;
   const cmd = hubInstallCommand(m);
-  const hf = m.hf_model ? `<div class="drawer-field"><strong>Hugging Face Model</strong><code class="drawer-code">${escapeHtml(m.hf_model)}</code></div>` : '';
+  const readyLabel = m.python_installed ? 'Ready to Run' : (m.cloned ? 'Source Available' : 'Cataloged');
+  const hfRow = m.hf_model
+    ? `<div class="drawer-kv" style="grid-column:1 / -1;"><div class="drawer-kv-label">Pretrained Model</div><div class="drawer-kv-value">${escapeHtml(m.hf_model)}</div></div>`
+    : '';
   $('drawerBody').innerHTML = `
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-      <span class="hub-chip">${escapeHtml(m.pillar)}</span>
-      <span class="hub-chip">${escapeHtml(m.mode)}</span>
-      <span class="hub-chip ${m.commercial_ok ? 'commercial' : ''}">${m.commercial_ok ? 'COMMERCIAL OK' : 'CHECK LICENSE'}</span>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+      <span class="hub-chip">${escapeHtml(prettyPillar(m.pillar))}</span>
+      <span class="hub-chip">${escapeHtml(prettyMode(m.mode))}</span>
+      <span class="hub-chip ${m.commercial_ok ? 'commercial' : ''}">${m.commercial_ok ? 'Commercial OK' : 'Review License'}</span>
     </div>
-    <p style="font-size:12px;color:var(--text-2);margin-bottom:12px;"><strong>License:</strong> ${escapeHtml(m.license)}</p>
-    <p style="font-size:12px;color:var(--text-2);margin-bottom:12px;"><strong>Tasks:</strong></p>
-    <div class="hub-chips" style="margin-bottom:14px;">${(m.tasks || []).map(t => `<span class="hub-chip">${escapeHtml(t)}</span>`).join('')}</div>
-    ${hf}
-    <p style="font-size:12px;color:var(--text-2);margin:14px 0 6px;"><strong>Setup Command:</strong></p>
-    <code class="drawer-code">${escapeHtml(cmd)}</code>
+    <div class="drawer-kv-grid">
+      <div class="drawer-kv"><div class="drawer-kv-label">Status</div><div class="drawer-kv-value">${escapeHtml(readyLabel)}</div></div>
+      <div class="drawer-kv"><div class="drawer-kv-label">Active</div><div class="drawer-kv-value">${m.enabled ? 'Enabled' : 'Disabled'}</div></div>
+      <div class="drawer-kv"><div class="drawer-kv-label">License</div><div class="drawer-kv-value">${escapeHtml(m.license)}</div></div>
+      <div class="drawer-kv"><div class="drawer-kv-label">Local Files</div><div class="drawer-kv-value">${m.cloned ? 'Downloaded' : 'Not downloaded'}</div></div>
+      ${hfRow}
+    </div>
+    <p style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-2);margin:14px 0 8px;">Capabilities</p>
+    <div class="hub-chips" style="margin-bottom:14px;">${(m.tasks || []).map(t => `<span class="hub-chip">${escapeHtml(prettyTask(t))}</span>`).join('')}</div>
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
-      <button type="button" class="btn btn-secondary btn-sm" id="hubCopyCmdBtn">Copy Command</button>
-      <button type="button" class="btn btn-primary btn-sm" id="hubRunCheckBtn">Run Adapter Check</button>
+      <button type="button" class="btn btn-primary btn-sm" id="hubRunCheckBtn">Run Health Check</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="hubCopyCmdBtn">Copy Setup Command</button>
     </div>
-    <pre id="hubCheckOut" class="drawer-code" style="margin-top:12px;" hidden></pre>
+    <div id="hubCheckOut" class="drawer-status-card" hidden></div>
+    <details class="drawer-details">
+      <summary>Developer setup command</summary>
+      <code class="drawer-code" style="display:block;font-size:11px;padding:10px 12px;border-radius:10px;background:#1f241c;color:#f5eed7;word-break:break-word;">${escapeHtml(cmd)}</code>
+    </details>
   `;
   $('hubCopyCmdBtn').onclick = async () => {
     try { await navigator.clipboard.writeText(cmd); showToast('Setup command copied.', 'success'); }
-    catch { showToast(cmd, 'info'); }
+    catch { showToast('Command ready under Developer setup.', 'info'); }
   };
   $('hubRunCheckBtn').onclick = async () => {
     const out = $('hubCheckOut');
     out.hidden = false;
-    out.textContent = 'Checking adapter…';
+    out.className = 'drawer-status-card';
+    out.textContent = 'Running health check…';
     try {
       const result = await requestJson(`/integrations/${encodeURIComponent(m.id)}/check`, { method: 'POST' });
-      out.textContent = JSON.stringify(result, null, 2);
-      showToast(`Health check complete for ${m.id}.`, 'success');
+      const ok = Boolean(result.available || result.cloned);
+      out.className = `drawer-status-card ${ok ? '' : 'warn'}`;
+      const pkgText = result.python_installed ? 'Installed' : (result.pip_package ? `Optional (${result.pip_package} not installed)` : 'Not required');
+      const localText = result.cloned ? 'Present locally' : 'Not cloned yet';
+      out.innerHTML = `<strong>${ok ? 'Healthy — ready for use' : 'Needs setup before running'}</strong><br>Enabled: ${result.enabled ? 'Yes' : 'No'} · Local source: ${escapeHtml(localText)} · Runtime package: ${escapeHtml(pkgText)}`;
+      showToast(`Checked ${m.name}.`, 'success');
     } catch (err) {
-      out.textContent = `Error: ${err.message}`;
+      out.className = 'drawer-status-card warn';
+      out.textContent = `Could not complete check: ${err.message}`;
     }
   };
   drawer.classList.add('open');
@@ -1459,8 +1515,17 @@ async function toggleHubModule(id, enabled) {
     });
     const item = (hubDataCache?.integrations || []).find(x => x.id === id);
     if (item) item.enabled = enabled;
-    showToast(`${id} ${enabled ? 'enabled' : 'disabled'}.`, 'success');
-    renderAiHubPage();
+    // Patch label & KPI in-place to avoid re-rendering the entire grid / flickering
+    const card = document.querySelector(`[data-hub-id="${CSS.escape(id)}"]`);
+    if (card) {
+      const lbl = card.querySelector('.switch-label span');
+      if (lbl) lbl.textContent = enabled ? 'ON' : 'OFF';
+    }
+    const enabledCount = (hubDataCache?.integrations || []).filter(x => x.enabled).length;
+    const enabledCardVal = document.querySelector('#hubSummary .health-card:nth-child(3) .hc-value');
+    if (enabledCardVal) enabledCardVal.textContent = String(enabledCount);
+    showToast(`${item?.name || id} ${enabled ? 'enabled' : 'disabled'}.`, 'success');
+    if (hubActiveFilter === 'enabled') renderAiHubPage();
   } catch (err) {
     showToast(`Toggle failed: ${err.message}`, 'error');
   }
@@ -1512,14 +1577,14 @@ async function renderAiHubPage() {
     modulesEl.innerHTML = filtered.map(m => {
       const stateCls = m.python_installed ? 'online' : (m.cloned ? 'preview' : 'offline');
       const stateLabel = m.python_installed ? 'READY' : (m.cloned ? 'CLONED' : 'CATALOGED');
-      const tasks = (m.tasks || []).slice(0, 4).map(t => `<span class="hub-chip">${escapeHtml(t)}</span>`).join('');
+      const tasks = (m.tasks || []).slice(0, 4).map(t => `<span class="hub-chip">${escapeHtml(prettyTask(t))}</span>`).join('');
       return `
         <article class="hub-card" data-hub-id="${escapeHtml(m.id)}">
           <div class="hub-card-top">
             <strong>${escapeHtml(m.name)}</strong>
             <span class="cam-status ${stateCls}">${stateLabel}</span>
           </div>
-          <div class="hub-meta">${escapeHtml(m.pillar)} · ${escapeHtml(m.license)}</div>
+          <div class="hub-meta">${escapeHtml(prettyPillar(m.pillar))} · ${escapeHtml(m.license)}</div>
           <div class="hub-chips">${tasks}</div>
           <div class="hub-card-actions">
             <label class="switch-label">
