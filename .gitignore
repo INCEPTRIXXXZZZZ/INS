@@ -7,6 +7,7 @@
 .venv/
 venv/
 vendor/
+integrations/vendor/
 __pycache__/
 *.py[cod]
 .pytest_cache/

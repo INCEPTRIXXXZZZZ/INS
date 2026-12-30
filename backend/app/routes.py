@@ -11,10 +11,11 @@ import cv2
 import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from fastapi import APIRouter, Body, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Body, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import FileResponse, Response, StreamingResponse
 
 from backend.app.models import CameraInfo, IntrusionEventSchema, PlateWatchlistEntry, SystemStatus
+from backend.app.qr_pair import qr_pair_store, resolve_pair_base_url
 from ai.local_vision import summarize_incident, summary_jobs
 from ai.face_recognition import FaceRecognitionService
 from backend.app.database import SyncDatabase
@@ -72,8 +73,81 @@ async def get_cameras():
 
 @router.post("/cameras")
 async def add_camera(camera: dict = Body(...)):
-    try: return await asyncio.to_thread(_camera_manager.add_camera, camera)
-    except ValueError as error: raise HTTPException(status_code=422, detail=str(error))
+    try:
+        result = await asyncio.to_thread(_camera_manager.add_camera, camera)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+    uri = str(camera.get("source_uri") or "").strip()
+    if uri.startswith("qr_stream://"):
+        token = uri[len("qr_stream://"):].strip()
+        qr_pair_store.bind_camera(token, str(camera.get("camera_id") or result.get("camera_id", "")))
+    return result
+
+
+# ════════════════ QR PHONE CAMERA PAIRING ════════════════
+
+@router.post("/cameras/qr-pair")
+async def create_qr_pair(request: Request, payload: dict = Body(default={})):
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+    base_url = resolve_pair_base_url(proto, host)
+    return qr_pair_store.create_session(
+        base_url=base_url,
+        name=str(payload.get("name") or ""),
+        camera_id=str(payload.get("camera_id") or ""),
+    )
+
+
+@router.get("/cameras/qr-pair/{token}")
+async def get_qr_pair(token: str):
+    sess = qr_pair_store.get_session(token)
+    if sess is None:
+        raise HTTPException(status_code=404, detail="QR pairing session not found or expired")
+    return sess
+
+
+@router.post("/cameras/qr-pair/{token}/frame")
+async def upload_qr_pair_frame(
+    token: str,
+    request: Request,
+    width: int = Query(0, ge=0, le=8192),
+    height: int = Query(0, ge=0, le=8192),
+):
+    raw = await request.body()
+    try:
+        sess = qr_pair_store.push_frame(token, raw, width=width, height=height)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+    if sess is None:
+        raise HTTPException(status_code=404, detail="QR pairing session not found or expired")
+    return sess
+
+
+@router.get("/cameras/qr-pair/{token}/frame")
+async def get_qr_pair_frame(token: str):
+    frame = qr_pair_store.get_latest_frame(token)
+    if not frame:
+        raise HTTPException(status_code=404, detail="No frame received yet")
+    return Response(content=frame, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@router.post("/cameras/qr-pair/{token}/url")
+async def set_qr_pair_url(token: str, payload: dict = Body(...)):
+    try:
+        sess = qr_pair_store.set_stream_url(token, str(payload.get("stream_url") or ""))
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+    if sess is None:
+        raise HTTPException(status_code=404, detail="QR pairing session not found or expired")
+    return sess
+
+
+@router.get("/mobile-cam/{token}")
+async def serve_mobile_cam_page(token: str):
+    page = Path(__file__).resolve().parents[2] / "frontend" / "mobile_cam.html"
+    if not page.is_file():
+        raise HTTPException(status_code=404, detail="Mobile camera page missing")
+    return FileResponse(str(page), media_type="text/html")
 
 @router.get("/camera-catalog")
 async def camera_catalog(): return _camera_manager.camera_catalog()
@@ -432,15 +506,17 @@ def _mjpeg(camera_id: str | None):
     async def frames():
         previous = None
         while True:
-            try:
-                state = _get_camera(camera_id)
-            except HTTPException:
-                return
-            frame = state.get("latest_frame_jpeg")
+            frame = qr_pair_store.get_frame_by_camera(camera_id) if camera_id else None
+            if frame is None:
+                try:
+                    state = _get_camera(camera_id)
+                except HTTPException:
+                    return
+                frame = state.get("latest_frame_jpeg")
             if frame and frame is not previous:
                 previous = frame
                 yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + frame + b"\r\n"
-            await asyncio.sleep(0.04)
+            await asyncio.sleep(0.08)
     return StreamingResponse(frames(), media_type="multipart/x-mixed-replace; boundary=frame")
 
 
@@ -454,6 +530,8 @@ async def get_camera_mjpeg(camera_id: str): return _mjpeg(camera_id)
 
 @router.get("/live/frame/{camera_id}")
 async def get_live_frame(camera_id: str):
-    frame = _get_camera(camera_id).get("latest_frame_jpeg")
+    frame = qr_pair_store.get_frame_by_camera(camera_id)
+    if not frame:
+        frame = _get_camera(camera_id).get("latest_frame_jpeg")
     if not frame: raise HTTPException(status_code=503, detail="No frame available yet")
     return StreamingResponse(BytesIO(frame), media_type="image/jpeg")

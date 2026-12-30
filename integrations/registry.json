@@ -1,0 +1,381 @@
+{
+  "schema_version": 1,
+  "description": "Isolated catalog of external CCTV, NVR, AI model, and analytics repositories for INCEPTRIXXXZZZZ/INS. Heavy repos clone into integrations/vendor/ (gitignored) so core code and Cloud Run stay clean.",
+  "vendor_root": "integrations/vendor",
+  "integrations": [
+    {
+      "id": "frigate",
+      "pillar": "streaming_nvr",
+      "name": "Frigate NVR",
+      "repo_url": "https://github.com/blakeblackshear/frigate.git",
+      "mode": "reference_or_docker",
+      "license": "MIT",
+      "commercial_ok": true,
+      "tasks": ["nvr", "recording", "event_timeline", "coral_openvino_tensorrt"]
+    },
+    {
+      "id": "go2rtc",
+      "pillar": "streaming_nvr",
+      "name": "go2rtc",
+      "repo_url": "https://github.com/AlexxIT/go2rtc.git",
+      "mode": "docker_service",
+      "license": "MIT",
+      "commercial_ok": true,
+      "tasks": ["webrtc", "mse", "whep", "two_way_audio", "restreaming"]
+    },
+    {
+      "id": "mediamtx",
+      "pillar": "streaming_nvr",
+      "name": "MediaMTX",
+      "repo_url": "https://github.com/bluenviron/mediamtx.git",
+      "mode": "docker_service",
+      "license": "MIT",
+      "commercial_ok": true,
+      "tasks": ["rtsp_relay", "rtsps", "srt", "webrtc", "recording"]
+    },
+    {
+      "id": "viseron",
+      "pillar": "streaming_nvr",
+      "name": "Viseron",
+      "repo_url": "https://github.com/roflcoopter/viseron.git",
+      "mode": "reference_or_docker",
+      "license": "MIT",
+      "commercial_ok": true,
+      "tasks": ["modular_nvr", "plugin_architecture", "python_cv"]
+    },
+    {
+      "id": "zoneminder",
+      "pillar": "streaming_nvr",
+      "name": "ZoneMinder",
+      "repo_url": "https://github.com/ZoneMinder/zoneminder.git",
+      "mode": "reference",
+      "license": "GPL-2.0",
+      "commercial_ok": true,
+      "tasks": ["enterprise_vms", "motion_zones", "retention"]
+    },
+    {
+      "id": "shinobi",
+      "pillar": "streaming_nvr",
+      "name": "Shinobi",
+      "repo_url": "https://github.com/ShinobiCCTV/Shinobi.git",
+      "mode": "reference",
+      "license": "Source-available",
+      "commercial_ok": false,
+      "tasks": ["vms_ui", "multi_tenant", "hls_websocket"]
+    },
+    {
+      "id": "moonfire_nvr",
+      "pillar": "streaming_nvr",
+      "name": "Moonfire NVR",
+      "repo_url": "https://github.com/scottlamb/moonfire-nvr.git",
+      "mode": "reference",
+      "license": "GPL-3.0",
+      "commercial_ok": true,
+      "tasks": ["lossless_rtsp_recording", "low_cpu_retention"]
+    },
+    {
+      "id": "strix",
+      "pillar": "streaming_nvr",
+      "name": "Strix ONVIF Discovery",
+      "repo_url": "https://github.com/eduard256/Strix.git",
+      "mode": "vendor_cli",
+      "license": "MIT",
+      "commercial_ok": true,
+      "tasks": ["lan_discovery", "rtsp_url_probing", "onvif_config"]
+    },
+    {
+      "id": "boxmot",
+      "pillar": "tracking_analytics",
+      "name": "BoxMOT",
+      "repo_url": "https://github.com/mikel-brostrom/boxmot.git",
+      "mode": "python_optional",
+      "pip_package": "boxmot",
+      "license": "AGPL-3.0",
+      "commercial_ok": false,
+      "tasks": ["bytetrack", "botsort", "deepocsort", "reid", "gmc"]
+    },
+    {
+      "id": "supervision",
+      "pillar": "tracking_analytics",
+      "name": "Roboflow Supervision",
+      "repo_url": "https://github.com/roboflow/supervision.git",
+      "mode": "python_optional",
+      "pip_package": "supervision",
+      "license": "MIT",
+      "commercial_ok": true,
+      "tasks": ["polygon_zones", "line_counters", "heatmaps", "annotators"]
+    },
+    {
+      "id": "apgcc",
+      "pillar": "tracking_analytics",
+      "name": "APGCC Crowd Counting",
+      "repo_url": "https://github.com/AaronCIH/APGCC.git",
+      "mode": "vendor_optional",
+      "license": "MIT",
+      "commercial_ok": true,
+      "tasks": ["dense_crowd_counting", "head_point_localization"]
+    },
+    {
+      "id": "crowd_heatmap",
+      "pillar": "tracking_analytics",
+      "name": "Crowd Heatmap Analytics",
+      "repo_url": "https://github.com/karemdm/crowd-heatmap-analytics.git",
+      "mode": "reference",
+      "license": "Check repo",
+      "commercial_ok": false,
+      "tasks": ["crowd_heatmap", "occupancy"]
+    },
+    {
+      "id": "traffic_density",
+      "pillar": "tracking_analytics",
+      "name": "YOLOv8 Traffic Density Estimation",
+      "repo_url": "https://github.com/FarzadNekouee/YOLOv8_Traffic_Density_Estimation.git",
+      "mode": "reference",
+      "license": "Check repo",
+      "commercial_ok": false,
+      "tasks": ["traffic_counting", "vehicle_density", "congestion"]
+    },
+    {
+      "id": "parking_vision",
+      "pillar": "tracking_analytics",
+      "name": "ParkingVision",
+      "repo_url": "https://github.com/ArthurKean/ParkingVision.git",
+      "mode": "reference",
+      "license": "Check repo",
+      "commercial_ok": false,
+      "tasks": ["parking_occupancy", "slot_roi"]
+    },
+    {
+      "id": "zero_dce",
+      "pillar": "night_vision",
+      "name": "Zero-DCE / Zero-DCE++",
+      "repo_url": "https://github.com/li-chongyi/Zero-DCE.git",
+      "mode": "vendor_optional",
+      "adapter": "integrations/adapters/zero_dce_adapter.py",
+      "license": "Check repo",
+      "commercial_ok": true,
+      "tasks": ["low_light_enhancement", "edge_realtime"]
+    },
+    {
+      "id": "multinex",
+      "pillar": "night_vision",
+      "name": "Multinex Nano Retinex",
+      "repo_url": "https://github.com/albrateanu/multinex.git",
+      "mode": "vendor_optional",
+      "license": "Check repo",
+      "commercial_ok": true,
+      "tasks": ["ultra_light_night_enhancement"]
+    },
+    {
+      "id": "retinexformer",
+      "pillar": "night_vision",
+      "name": "Retinexformer",
+      "repo_url": "https://github.com/caiyuanhao1998/Retinexformer.git",
+      "mode": "vendor_optional",
+      "license": "MIT",
+      "commercial_ok": true,
+      "tasks": ["gpu_night_restoration", "color_fidelity"]
+    },
+    {
+      "id": "darkir",
+      "pillar": "night_vision",
+      "name": "DarkIR",
+      "repo_url": "https://github.com/cidautai/DarkIR.git",
+      "mode": "vendor_optional",
+      "license": "Check repo",
+      "commercial_ok": true,
+      "tasks": ["night_deblur", "night_denoise", "low_light_enhancement"]
+    },
+    {
+      "id": "securade_hub",
+      "pillar": "safety_hazards",
+      "name": "Securade.ai HUB",
+      "repo_url": "https://github.com/securade/hub.git",
+      "mode": "reference_or_docker",
+      "license": "Check repo",
+      "commercial_ok": false,
+      "tasks": ["industrial_safety", "ppe", "fire_smoke", "zones"]
+    },
+    {
+      "id": "ppe_detection",
+      "pillar": "safety_hazards",
+      "name": "Construction PPE Detection",
+      "repo_url": "https://github.com/Ansarimajid/Construction-PPE-Detection.git",
+      "mode": "vendor_optional",
+      "adapter": "integrations/adapters/ppe_adapter.py",
+      "hf_model": "Hexmon/vyra-yolo-ppe-detection",
+      "license": "Check repo",
+      "commercial_ok": true,
+      "tasks": ["hardhat", "safety_vest", "gloves", "mask", "fall_detection"]
+    },
+    {
+      "id": "fire_guard",
+      "pillar": "safety_hazards",
+      "name": "FireGuuard Fire & Smoke",
+      "repo_url": "https://github.com/ParsaVictor/FireGuuard_Fire_detection_smoke.git",
+      "mode": "reference",
+      "hf_model": "SalahALHaismawi/yolov26-fire-detection",
+      "license": "Check repo",
+      "commercial_ok": true,
+      "tasks": ["fire_detection", "smoke_detection", "tensorrt"]
+    },
+    {
+      "id": "flare_fire",
+      "pillar": "safety_hazards",
+      "name": "FLARE Smoke/Spark/Fire",
+      "repo_url": "https://github.com/Shayanthn/smoke-spark-fire-detection-ai.git",
+      "mode": "reference",
+      "hf_model": "rabahdev/fire-smoke-yolov8n",
+      "license": "Check repo",
+      "commercial_ok": true,
+      "tasks": ["spark_detection", "smoke_detection", "fire_detection"]
+    },
+    {
+      "id": "violence_detection",
+      "pillar": "safety_hazards",
+      "name": "Violence Detection",
+      "repo_url": "https://github.com/sukhitashvili/violence-detection.git",
+      "mode": "vendor_optional",
+      "license": "Check repo",
+      "commercial_ok": false,
+      "tasks": ["fight_detection", "violence", "car_crash", "fire"]
+    },
+    {
+      "id": "weapon_yolov11",
+      "pillar": "safety_hazards",
+      "name": "Weapon Detection (YOLOv11)",
+      "repo_url": "https://github.com/mohammeddesoky/Weapon-Detection-Using-Object-Detection-Models.git",
+      "mode": "vendor_optional",
+      "adapter": "integrations/adapters/weapon_adapter.py",
+      "license": "Check repo",
+      "commercial_ok": false,
+      "tasks": ["gun_detection", "knife_detection"]
+    },
+    {
+      "id": "weapon_lowlight",
+      "pillar": "safety_hazards",
+      "name": "Weapon Detection (Low-Light)",
+      "repo_url": "https://github.com/ahmetsezginn/Weapon-detection.git",
+      "mode": "reference",
+      "license": "Check repo",
+      "commercial_ok": false,
+      "tasks": ["low_light_weapon_detection", "gamma_correction"]
+    },
+    {
+      "id": "fast_alpr",
+      "pillar": "anpr_identity_privacy",
+      "name": "FastALPR",
+      "repo_url": "https://github.com/ankandrew/fast-alpr.git",
+      "mode": "python_optional",
+      "pip_package": "fast-alpr",
+      "adapter": "integrations/adapters/fast_alpr_adapter.py",
+      "license": "MIT",
+      "commercial_ok": true,
+      "tasks": ["anpr", "license_plate_ocr", "onnx", "multi_country"]
+    },
+    {
+      "id": "fastanpr",
+      "pillar": "anpr_identity_privacy",
+      "name": "fastanpr (YOLO + PaddleOCR)",
+      "repo_url": "https://github.com/arvindrajan92/fastanpr.git",
+      "mode": "reference",
+      "license": "Check repo",
+      "commercial_ok": true,
+      "tasks": ["anpr", "paddleocr", "fastapi"]
+    },
+    {
+      "id": "compreface",
+      "pillar": "anpr_identity_privacy",
+      "name": "CompreFace",
+      "repo_url": "https://github.com/exadel-inc/CompreFace.git",
+      "mode": "docker_service",
+      "license": "Apache-2.0",
+      "commercial_ok": true,
+      "tasks": ["face_recognition", "face_verification", "rbac_api"]
+    },
+    {
+      "id": "insightface",
+      "pillar": "anpr_identity_privacy",
+      "name": "InsightFace",
+      "repo_url": "https://github.com/deepinsight/insightface.git",
+      "mode": "reference",
+      "license": "MIT (code) / Non-commercial (pretrained weights)",
+      "commercial_ok": false,
+      "tasks": ["face_embeddings", "body_reid", "privateframe_blur"]
+    },
+    {
+      "id": "egoblur",
+      "pillar": "anpr_identity_privacy",
+      "name": "Meta EgoBlur",
+      "repo_url": "https://github.com/facebookresearch/EgoBlur.git",
+      "mode": "vendor_optional",
+      "adapter": "integrations/adapters/privacy_blur_adapter.py",
+      "license": "Apache-2.0",
+      "commercial_ok": true,
+      "tasks": ["face_blur", "license_plate_blur", "pii_anonymization"]
+    },
+    {
+      "id": "panns",
+      "pillar": "audio_intelligence",
+      "name": "PANNs (AudioSet Tagging CNN)",
+      "repo_url": "https://github.com/qiuqiangkong/audioset_tagging_cnn.git",
+      "mode": "vendor_optional",
+      "license": "MIT",
+      "commercial_ok": true,
+      "tasks": ["audio_tagging", "scream", "glass_break", "gunshot", "alarm"]
+    },
+    {
+      "id": "spotting_gunshots",
+      "pillar": "audio_intelligence",
+      "name": "Spotting Gunshots",
+      "repo_url": "https://github.com/9lash/spotting_gunshots.git",
+      "mode": "reference",
+      "license": "Check repo",
+      "commercial_ok": false,
+      "tasks": ["gunshot_vs_fireworks", "acoustic_threat"]
+    },
+    {
+      "id": "silero_vad",
+      "pillar": "audio_intelligence",
+      "name": "Silero VAD",
+      "repo_url": "https://github.com/snakers4/silero-vad.git",
+      "mode": "python_optional",
+      "pip_package": "silero-vad",
+      "adapter": "integrations/adapters/audio_vad_adapter.py",
+      "license": "MIT",
+      "commercial_ok": true,
+      "tasks": ["voice_activity_detection", "silence_gating"]
+    },
+    {
+      "id": "deepcamera",
+      "pillar": "vlm_video_search",
+      "name": "DeepCamera",
+      "repo_url": "https://github.com/SharpAI/DeepCamera.git",
+      "mode": "reference",
+      "license": "MIT",
+      "commercial_ok": true,
+      "tasks": ["vlm_camera_skills", "qwen_vl", "smolvlm", "llava"]
+    },
+    {
+      "id": "semantic_video_search",
+      "pillar": "vlm_video_search",
+      "name": "Semantic Video Search (SigLIP + Qdrant)",
+      "repo_url": "https://github.com/Aniket-16-S/Semantic_Video_Search.git",
+      "mode": "vendor_optional",
+      "adapter": "integrations/adapters/semantic_search_adapter.py",
+      "license": "Check repo",
+      "commercial_ok": true,
+      "tasks": ["siglip_embeddings", "qdrant_search", "natural_language_video_search"]
+    },
+    {
+      "id": "surveillance_summarizer",
+      "pillar": "vlm_video_search",
+      "name": "Surveillance Video Summarizer (Florence-2)",
+      "repo_url": "https://github.com/Ravi-Teja-konda/Surveillance_Video_Summarizer.git",
+      "mode": "reference",
+      "license": "Check repo",
+      "commercial_ok": true,
+      "tasks": ["keyframe_captioning", "florence2", "incident_summaries"]
+    }
+  ]
+}

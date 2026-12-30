@@ -1,0 +1,13 @@
+# Starter go2rtc config for low-latency WebRTC / MSE restreaming.
+# Add real RTSP camera URLs locally (never commit credentials!).
+streams:
+  # example_cam: rtsp://USER:PASS@192.168.1.50:554/stream1
+
+api:
+  listen: ":1984"
+
+rtsp:
+  listen: ":8554"
+
+webrtc:
+  listen: ":8555"

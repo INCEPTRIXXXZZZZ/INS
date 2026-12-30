@@ -1092,8 +1092,114 @@ $('saveZone').onclick = async () => {
 
 // ════════════════ ADD/EDIT CAMERA DIALOG ════════════════
 
+let qrPairToken = null;
+let qrPollTimer = null;
+
+function stopQrPolling() {
+  if (qrPollTimer) {
+    clearInterval(qrPollTimer);
+    qrPollTimer = null;
+  }
+}
+
+function resetQrPanel() {
+  stopQrPolling();
+  qrPairToken = null;
+  if ($('qrPairBody')) $('qrPairBody').hidden = true;
+  if ($('qrCopyLinkBtn')) $('qrCopyLinkBtn').hidden = true;
+  if ($('qrLivePreview')) { $('qrLivePreview').hidden = true; $('qrLivePreview').removeAttribute('src'); }
+  if ($('qrSvgWrap')) $('qrSvgWrap').innerHTML = '';
+  if ($('qrPairUrl')) $('qrPairUrl').textContent = '';
+  if ($('qrPairMeta')) $('qrPairMeta').textContent = 'Waiting for phone to scan…';
+  if ($('qrPairStatus')) {
+    $('qrPairStatus').textContent = 'Generate a QR code and scan it with your phone camera.';
+    $('qrPairStatus').className = 'qr-pair-status';
+  }
+  if ($('qrGenerateBtn')) $('qrGenerateBtn').textContent = 'Scan QR Code';
+}
+
+async function pollQrPair() {
+  if (!qrPairToken) return;
+  try {
+    const res = await fetch(`${API}/cameras/qr-pair/${encodeURIComponent(qrPairToken)}`);
+    if (!res.ok) return;
+    const sess = await res.json();
+    if (sess.status === 'streaming') {
+      $('qrPairStatus').textContent = `Phone connected · ${sess.frame_count} frame(s)${sess.resolution ? ' · ' + sess.resolution : ''}`;
+      $('qrPairStatus').className = 'qr-pair-status live';
+      $('qrPairMeta').textContent = 'Receiving live frames! Click Save to add this phone camera.';
+      if ($('sourceType')) $('sourceType').value = 'rtsp';
+      if ($('sourceUri')) $('sourceUri').value = `qr_stream://${qrPairToken}`;
+      if (!$('cameraId').value.trim() && !editingCameraId) {
+        $('cameraId').value = `phone_qr_${qrPairToken.slice(0, 5).toLowerCase()}`;
+      }
+      if (!$('cameraName').value.trim()) {
+        $('cameraName').value = `Phone QR Cam (${qrPairToken.slice(0, 4)})`;
+      }
+      if (sess.has_frame && $('qrLivePreview')) {
+        $('qrLivePreview').src = `${API}/cameras/qr-pair/${encodeURIComponent(qrPairToken)}/frame?t=${Date.now()}`;
+        $('qrLivePreview').hidden = false;
+      }
+    } else if (sess.status === 'url_received' && sess.rtsp_url) {
+      $('qrPairStatus').textContent = 'Stream URL received from phone!';
+      $('qrPairStatus').className = 'qr-pair-status live';
+      $('qrPairMeta').textContent = `Linked URL: ${sess.rtsp_url}`;
+      if ($('sourceType')) $('sourceType').value = 'rtsp';
+      if ($('sourceUri')) $('sourceUri').value = sess.rtsp_url;
+      stopQrPolling();
+    }
+  } catch { }
+}
+
+if ($('qrGenerateBtn')) {
+  $('qrGenerateBtn').onclick = async () => {
+    stopQrPolling();
+    const btn = $('qrGenerateBtn');
+    btn.disabled = true;
+    $('qrPairStatus').textContent = 'Generating pairing QR code…';
+    try {
+      const data = await requestJson('/cameras/qr-pair', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: $('cameraName').value.trim(),
+          camera_id: $('cameraId').value.trim(),
+        }),
+      });
+      qrPairToken = data.token;
+      $('qrSvgWrap').innerHTML = data.qr_svg || '';
+      $('qrPairUrl').textContent = data.pair_url || '';
+      $('qrPairBody').hidden = false;
+      $('qrCopyLinkBtn').hidden = false;
+      $('qrPairStatus').textContent = 'Scan this QR code with your phone camera to connect.';
+      $('qrPairStatus').className = 'qr-pair-status';
+      $('qrPairMeta').textContent = `Expires in ~${Math.round((data.expires_in_seconds || 900) / 60)} min. Waiting for phone…`;
+      btn.textContent = 'Regenerate QR';
+      qrPollTimer = setInterval(pollQrPair, 1500);
+    } catch (err) {
+      $('qrPairStatus').textContent = `Could not generate QR: ${err.message}`;
+    } finally {
+      btn.disabled = false;
+    }
+  };
+}
+
+if ($('qrCopyLinkBtn')) {
+  $('qrCopyLinkBtn').onclick = async () => {
+    const url = $('qrPairUrl')?.textContent?.trim();
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast('Phone pairing link copied.', 'success');
+    } catch {
+      showToast(url, 'info');
+    }
+  };
+}
+
 $('addCameraBtn').onclick = async () => {
   editingCameraId = null;
+  resetQrPanel();
   $('addDialogTitle').textContent = 'Register Camera Feed';
   $('cameraName').value = '';
   $('cameraId').value = '';
@@ -1123,7 +1229,8 @@ $('addCameraBtn').onclick = async () => {
   $('addDialog').showModal();
 };
 
-$('addClose').onclick = () => $('addDialog').close();
+$('addClose').onclick = () => { stopQrPolling(); $('addDialog').close(); };
+$('addDialog')?.addEventListener('close', stopQrPolling);
 
 function updateAnalyticsPriorityControls() {
   const firePriority = $('analyticsPriority').value === 'fire_smoke';

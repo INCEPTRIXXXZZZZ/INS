@@ -16,10 +16,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import Body, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import Body, FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+
+from backend.app.qr_pair import qr_pair_store, resolve_pair_base_url
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 FRONTEND_DIR = PROJECT_ROOT / "frontend"
@@ -294,7 +296,74 @@ async def add_camera(camera: dict = Body(...)):
         if cid not in _store["active_ids"]:
             _store["active_ids"].append(cid)
         _save_store()
+        uri = str(camera.get("source_uri") or "").strip()
+        if uri.startswith("qr_stream://"):
+            qr_pair_store.bind_camera(uri[len("qr_stream://"):].strip(), cid)
         return _camera_state(_store["cameras"][cid], True)
+
+
+@app.post("/cameras/qr-pair")
+async def create_qr_pair_cloud(request: Request, payload: dict = Body(default={})):
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+    base_url = resolve_pair_base_url(proto, host)
+    return qr_pair_store.create_session(
+        base_url=base_url,
+        name=str(payload.get("name") or ""),
+        camera_id=str(payload.get("camera_id") or ""),
+    )
+
+
+@app.get("/cameras/qr-pair/{token}")
+async def get_qr_pair_cloud(token: str):
+    sess = qr_pair_store.get_session(token)
+    if sess is None:
+        raise HTTPException(status_code=404, detail="QR pairing session not found or expired")
+    return sess
+
+
+@app.post("/cameras/qr-pair/{token}/frame")
+async def upload_qr_pair_frame_cloud(
+    token: str,
+    request: Request,
+    width: int = Query(0, ge=0, le=8192),
+    height: int = Query(0, ge=0, le=8192),
+):
+    raw = await request.body()
+    try:
+        sess = qr_pair_store.push_frame(token, raw, width=width, height=height)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+    if sess is None:
+        raise HTTPException(status_code=404, detail="QR pairing session not found or expired")
+    return sess
+
+
+@app.get("/cameras/qr-pair/{token}/frame")
+async def get_qr_pair_frame_cloud(token: str):
+    frame = qr_pair_store.get_latest_frame(token)
+    if not frame:
+        raise HTTPException(status_code=404, detail="No frame received yet")
+    return Response(content=frame, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@app.post("/cameras/qr-pair/{token}/url")
+async def set_qr_pair_url_cloud(token: str, payload: dict = Body(...)):
+    try:
+        sess = qr_pair_store.set_stream_url(token, str(payload.get("stream_url") or ""))
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+    if sess is None:
+        raise HTTPException(status_code=404, detail="QR pairing session not found or expired")
+    return sess
+
+
+@app.get("/mobile-cam/{token}")
+async def serve_mobile_cam_page_cloud(token: str):
+    page = FRONTEND_DIR / "mobile_cam.html"
+    if not page.is_file():
+        raise HTTPException(status_code=404, detail="Mobile camera page missing")
+    return FileResponse(str(page), media_type="text/html")
 
 
 @app.put("/cameras/{camera_id}")
@@ -399,9 +468,32 @@ async def list_videos():
     return []
 
 
-@app.get("/live/mjpeg/{camera_id}")
 @app.get("/live/frame/{camera_id}")
 async def standby_frame(camera_id: str):
+    frame = qr_pair_store.get_frame_by_camera(camera_id)
+    if frame:
+        return Response(content=frame, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+    with _store_lock:
+        cfg = _store["cameras"].get(camera_id) or {"camera_id": camera_id, "name": camera_id, "source_type": "cloud"}
+    return Response(content=_standby_svg(cfg), media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/live/mjpeg/{camera_id}")
+async def standby_mjpeg(camera_id: str):
+    frame = qr_pair_store.get_frame_by_camera(camera_id)
+    if frame:
+        import asyncio as _asyncio
+
+        async def _stream():
+            previous = None
+            while True:
+                current = qr_pair_store.get_frame_by_camera(camera_id)
+                if current and current is not previous:
+                    previous = current
+                    yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + current + b"\r\n"
+                await _asyncio.sleep(0.15)
+
+        return StreamingResponse(_stream(), media_type="multipart/x-mixed-replace; boundary=frame")
     with _store_lock:
         cfg = _store["cameras"].get(camera_id) or {"camera_id": camera_id, "name": camera_id, "source_type": "cloud"}
     return Response(content=_standby_svg(cfg), media_type="image/svg+xml", headers={"Cache-Control": "no-store"})

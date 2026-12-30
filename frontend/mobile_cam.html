@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>IBVAP Phone Camera Pairing</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #eeece5;
+      --card: rgba(255, 254, 250, 0.80);
+      --border: rgba(63, 72, 52, 0.12);
+      --text: #1f241c;
+      --text-2: #525b4e;
+      --olive: #3c4532;
+      --olive-2: #4c5740;
+      --gold: #d6be76;
+      --green: #45704a;
+      --green-dim: #e1ede0;
+      --amber: #c29732;
+      --amber-dim: #f6eed7;
+      --red: #b54a45;
+      --red-dim: #f4dfdd;
+      --font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 70% 45% at 12% 8%, rgba(214, 190, 118, 0.22), transparent 62%),
+        radial-gradient(ellipse 65% 50% at 88% 12%, rgba(190, 209, 190, 0.40), transparent 60%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .shell {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      backdrop-filter: blur(18px) saturate(135%);
+      -webkit-backdrop-filter: blur(18px) saturate(135%);
+      border: 1px solid rgba(255,255,255,0.9);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: 0 12px 32px -12px rgba(56, 65, 47, 0.14);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand h1 { font-size: 16px; letter-spacing: 0.02em; }
+    .brand small { display: block; color: var(--text-2); font-size: 11px; margin-top: 2px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      background: var(--amber-dim);
+      color: #805f10;
+    }
+    .pill.live { background: var(--green-dim); color: var(--green); }
+    .pill.err { background: var(--red-dim); color: var(--red); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .preview-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #1f241c;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    video, #snapPreview {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .overlay-msg {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 18px;
+      color: #f7f5ee;
+      font-size: 13px;
+      line-height: 1.5;
+      background: rgba(31, 36, 28, 0.72);
+    }
+    .overlay-msg[hidden] { display: none; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .metric {
+      background: rgba(229, 236, 228, 0.6);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      text-align: center;
+    }
+    .metric strong { display: block; font-size: 15px; font-variant-numeric: tabular-nums; color: var(--olive); }
+    .metric span { font-size: 10px; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.05em; }
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    button, .file-btn {
+      flex: 1;
+      min-width: 120px;
+      padding: 12px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+    button:active, .file-btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--olive); color: #faf8f2; border-color: var(--olive); }
+    .btn-primary:hover { background: var(--olive-2); }
+    .btn-stop { background: var(--red-dim); color: var(--red); border-color: rgba(181,74,69,0.28); }
+    .btn-secondary { background: rgba(229,236,228,0.8); color: var(--text); }
+    .file-btn { display: inline-block; background: var(--gold); color: #1f241c; border-color: transparent; }
+    .file-btn input { display: none; }
+    .hint { font-size: 12px; color: var(--text-2); line-height: 1.45; margin-top: 8px; }
+    .warn-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--amber-dim);
+      border: 1px solid rgba(194,151,50,0.3);
+      color: #6b4e0d;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .warn-box[hidden] { display: none; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 6px; }
+    .url-row { display: flex; gap: 8px; }
+    input[type="url"], input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255,254,250,0.92);
+      font-family: var(--font);
+      font-size: 13px;
+      color: var(--text);
+    }
+    #statusMsg { font-size: 12px; margin-top: 8px; min-height: 18px; color: var(--olive); font-weight: 600; }
+    #statusMsg.err { color: var(--red); }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="card">
+      <div class="brand">
+        <div>
+          <h1>IBVAP Phone Cam</h1>
+          <small id="pairMeta">Pairing session…</small>
+        </div>
+        <span id="statusPill" class="pill"><span class="dot"></span><span id="statusLabel">READY</span></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="preview-wrap">
+        <video id="video" playsinline muted autoplay></video>
+        <img id="snapPreview" alt="Captured phone frame" hidden>
+        <div id="overlayMsg" class="overlay-msg">Tap <strong>Start Live Stream</strong> to share your phone camera with IBVAP.</div>
+      </div>
+
+      <div class="metrics">
+        <div class="metric"><strong id="mFrames">0</strong><span>Frames Sent</span></div>
+        <div class="metric"><strong id="mFps">0.0</strong><span>FPS</span></div>
+        <div class="metric"><strong id="mRes">—</strong><span>Resolution</span></div>
+      </div>
+
+      <div class="btn-row">
+        <button id="toggleBtn" class="btn-primary" type="button">Start Live Stream</button>
+        <button id="flipBtn" class="btn-secondary" type="button">Flip Camera</button>
+      </div>
+
+      <div id="httpsWarn" class="warn-box" hidden>
+        Live browser video requires <strong>HTTPS</strong> on most phones. Use <strong>Take Photo Frame</strong> below (works over plain Wi-Fi HTTP) or paste an RTSP/MJPEG URL from IP Webcam / Larix.
+      </div>
+
+      <div class="btn-row">
+        <label class="file-btn">
+          Take Photo Frame
+          <input id="snapInput" type="file" accept="image/*" capture="environment">
+        </label>
+      </div>
+      <div id="statusMsg"></div>
+      <canvas id="canvas" hidden></canvas>
+    </div>
+
+    <div class="card">
+      <label for="rtspInput">Or link an RTSP / MJPEG stream URL</label>
+      <div class="url-row">
+        <input id="rtspInput" type="url" placeholder="http://192.168.1.50:8080/video">
+        <button id="sendUrlBtn" class="btn-secondary" type="button" style="flex:0 0 auto;min-width:92px;">Send</button>
+      </div>
+      <p class="hint">Sends this URL straight back to the Add Camera dialog on your laptop.</p>
+    </div>
+  </div>
+
+  <script>
+    const token = window.location.pathname.split('/').filter(Boolean).pop() || '';
+    const video = document.getElementById('video');
+    const snapPreview = document.getElementById('snapPreview');
+    const overlayMsg = document.getElementById('overlayMsg');
+    const canvas = document.getElementById('canvas');
+    const toggleBtn = document.getElementById('toggleBtn');
+    const flipBtn = document.getElementById('flipBtn');
+    const snapInput = document.getElementById('snapInput');
+    const httpsWarn = document.getElementById('httpsWarn');
+    const statusPill = document.getElementById('statusPill');
+    const statusLabel = document.getElementById('statusLabel');
+    const statusMsg = document.getElementById('statusMsg');
+    const mFrames = document.getElementById('mFrames');
+    const mFps = document.getElementById('mFps');
+    const mRes = document.getElementById('mRes');
+    const pairMeta = document.getElementById('pairMeta');
+    const rtspInput = document.getElementById('rtspInput');
+    const sendUrlBtn = document.getElementById('sendUrlBtn');
+
+    let stream = null;
+    let streaming = false;
+    let facingMode = 'environment';
+    let loopTimer = null;
+    let inFlight = false;
+    let sentCount = 0;
+    let fpsWindow = [];
+
+    function setPill(text, cls = '') {
+      statusLabel.textContent = text;
+      statusPill.className = `pill ${cls}`.trim();
+    }
+
+    function setMsg(text, isErr = false) {
+      statusMsg.textContent = text || '';
+      statusMsg.className = isErr ? 'err' : '';
+    }
+
+    async function loadSession() {
+      try {
+        const res = await fetch(`/cameras/qr-pair/${encodeURIComponent(token)}`);
+        if (!res.ok) {
+          setPill('EXPIRED', 'err');
+          overlayMsg.hidden = false;
+          overlayMsg.textContent = 'This QR pairing link has expired. Generate a new QR code on the dashboard.';
+          toggleBtn.disabled = true;
+          return;
+        }
+        const info = await res.json();
+        const label = info.name || info.camera_id || `Token ${token.slice(0, 6)}`;
+        pairMeta.textContent = `Pairing: ${label}`;
+      } catch {
+        setPill('OFFLINE', 'err');
+        setMsg('Cannot reach IBVAP server.', true);
+      }
+    }
+
+    function recordSent(width, height) {
+      sentCount += 1;
+      const now = performance.now();
+      fpsWindow.push(now);
+      while (fpsWindow.length && now - fpsWindow[0] > 3000) fpsWindow.shift();
+      const fps = fpsWindow.length >= 2 ? ((fpsWindow.length - 1) / ((fpsWindow[fpsWindow.length - 1] - fpsWindow[0]) / 1000)) : 0;
+      mFrames.textContent = String(sentCount);
+      mFps.textContent = fps.toFixed(1);
+      if (width && height) mRes.textContent = `${width}×${height}`;
+    }
+
+    async function uploadBlob(blob, width, height) {
+      const url = `/cameras/qr-pair/${encodeURIComponent(token)}/frame?width=${encodeURIComponent(width)}&height=${encodeURIComponent(height)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'image/jpeg' },
+        body: blob,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `Upload failed (${res.status})`);
+      }
+      recordSent(width, height);
+    }
+
+    async function sendVideoFrame() {
+      if (!streaming || inFlight || !video.videoWidth || !video.videoHeight) return;
+      inFlight = true;
+      try {
+        const maxW = 640;
+        const scale = Math.min(1, maxW / video.videoWidth);
+        const w = Math.max(160, Math.round(video.videoWidth * scale));
+        const h = Math.max(120, Math.round(video.videoHeight * scale));
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, w, h);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.65));
+        if (blob) {
+          await uploadBlob(blob, w, h);
+          setPill('LIVE', 'live');
+          setMsg('Streaming directly to IBVAP dashboard.');
+        }
+      } catch (err) {
+        setMsg(err.message, true);
+      } finally {
+        inFlight = false;
+      }
+    }
+
+    async function startStream() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        httpsWarn.hidden = false;
+        setPill('HTTP ONLY', '');
+        setMsg('Live camera API blocked by browser. Use Take Photo Frame or HTTPS.', true);
+        return;
+      }
+      try {
+        stopStream();
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: facingMode }, width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false,
+        });
+        snapPreview.hidden = true;
+        video.hidden = false;
+        video.srcObject = stream;
+        await video.play();
+        overlayMsg.hidden = true;
+        streaming = true;
+        toggleBtn.textContent = 'Stop Streaming';
+        toggleBtn.className = 'btn-stop';
+        setPill('CONNECTING', '');
+        loopTimer = setInterval(sendVideoFrame, 220); // ~4.5 FPS responsive test feed
+      } catch (err) {
+        httpsWarn.hidden = false;
+        setPill('BLOCKED', 'err');
+        setMsg(`Camera error: ${err.message}. Try Take Photo Frame below.`, true);
+      }
+    }
+
+    function stopStream() {
+      streaming = false;
+      if (loopTimer) { clearInterval(loopTimer); loopTimer = null; }
+      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+      video.srcObject = null;
+      toggleBtn.textContent = 'Start Live Stream';
+      toggleBtn.className = 'btn-primary';
+      if (sentCount > 0) setPill('PAUSED', '');
+    }
+
+    toggleBtn.onclick = () => streaming ? stopStream() : startStream();
+
+    flipBtn.onclick = () => {
+      facingMode = facingMode === 'environment' ? 'user' : 'environment';
+      if (streaming) startStream();
+    };
+
+    snapInput.onchange = async () => {
+      const file = snapInput.files?.[0];
+      if (!file) return;
+      try {
+        const img = new Image();
+        const objUrl = URL.createObjectURL(file);
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = reject;
+          img.src = objUrl;
+        });
+        const maxW = 800;
+        const scale = Math.min(1, maxW / img.width);
+        const w = Math.max(160, Math.round(img.width * scale));
+        const h = Math.max(120, Math.round(img.height * scale));
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.78));
+        if (!blob) throw new Error('Could not encode JPEG frame.');
+        await uploadBlob(blob, w, h);
+        snapPreview.src = objUrl;
+        snapPreview.hidden = false;
+        video.hidden = true;
+        overlayMsg.hidden = true;
+        setPill('FRAME SENT', 'live');
+        setMsg('Photo frame sent to IBVAP! You can take another or save the camera.');
+      } catch (err) {
+        setMsg(err.message, true);
+      } finally {
+        snapInput.value = '';
+      }
+    };
+
+    sendUrlBtn.onclick = async () => {
+      const stream_url = rtspInput.value.trim();
+      if (!stream_url) { setMsg('Paste an RTSP or MJPEG URL first.', true); return; }
+      sendUrlBtn.disabled = true;
+      try {
+        const res = await fetch(`/cameras/qr-pair/${encodeURIComponent(token)}/url`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ stream_url }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Could not send URL');
+        setPill('URL SENT', 'live');
+        setMsg('Stream URL sent to the Add Camera dialog on your laptop.');
+      } catch (err) {
+        setMsg(err.message, true);
+      } finally {
+        sendUrlBtn.disabled = false;
+      }
+    };
+
+    if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+      httpsWarn.hidden = false;
+    }
+    loadSession();
+  </script>
+</body>
+</html>

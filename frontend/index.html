@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=glass-olive-2">
+  <link rel="stylesheet" href="/static/style.css?v=qr-pair-1">
 </head>
 <body>
 
@@ -270,7 +270,27 @@
 <dialog id="addDialog">
   <button id="addClose" class="icon-btn dialog-close">✕</button>
   <h2 id="addDialogTitle">Register Camera Feed</h2>
-  <p class="hint-text">Phone and laptop must use the same Wi-Fi. Paste an RTSP URL or an MJPEG URL from your phone camera app, then test it before saving.</p>
+  <p class="hint-text">Scan the QR code with your phone camera to test live directly, or paste an RTSP/MJPEG URL on the same Wi-Fi.</p>
+  <section id="qrPairSection" class="qr-pair-box">
+    <div class="qr-pair-header">
+      <div>
+        <strong>Direct Phone Testing via QR</strong>
+        <small id="qrPairStatus" class="qr-pair-status">Generate a QR code and scan it with your phone camera.</small>
+      </div>
+      <div class="qr-pair-btns">
+        <button id="qrGenerateBtn" class="btn btn-secondary btn-sm" type="button">Scan QR Code</button>
+        <button id="qrCopyLinkBtn" class="btn btn-muted btn-sm" type="button" hidden>Copy Link</button>
+      </div>
+    </div>
+    <div id="qrPairBody" class="qr-pair-body" hidden>
+      <div id="qrSvgWrap" class="qr-svg-wrap" aria-label="QR code"></div>
+      <div class="qr-pair-info">
+        <code id="qrPairUrl" class="qr-pair-url"></code>
+        <p id="qrPairMeta" class="qr-pair-meta">Waiting for phone to scan…</p>
+        <img id="qrLivePreview" class="qr-live-preview" alt="Live phone preview" hidden>
+      </div>
+    </div>
+  </section>
   <select id="localVideoPicker"><option value="">Choose a local video…</option></select>
   <label>Name<input id="cameraName" placeholder="North Gate Camera"></label>
   <label>Camera ID<input id="cameraId" placeholder="north_gate"></label>
@@ -327,6 +347,6 @@
   <small id="feedHint"></small>
 </dialog>
 
-<script src="/static/app.js?v=ux-upgrade-1"></script>
+<script src="/static/app.js?v=qr-pair-1"></script>
 </body>
 </html>

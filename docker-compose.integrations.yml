@@ -1,0 +1,68 @@
+# Optional standalone services for INCEPTRIXXXZZZZ/INS.
+# Runs side-by-side without modifying core Python dependencies or Cloud Run.
+# Usage: docker compose -f docker-compose.integrations.yml up -d go2rtc mediamtx qdrant
+
+services:
+  go2rtc:
+    image: alexxit/go2rtc:latest
+    container_name: ins-go2rtc
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1984:1984"   # Web UI / API
+      - "8554:8554"             # RTSP restream
+      - "8555:8555/tcp"         # WebRTC TCP
+      - "8555:8555/udp"         # WebRTC UDP
+    volumes:
+      - ./integrations/config/go2rtc.yaml:/config/go2rtc.yaml:ro
+
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: ins-mediamtx
+    restart: unless-stopped
+    ports:
+      - "8556:8554"             # RTSP relay (offset to avoid clash with go2rtc)
+      - "1935:1935"             # RTMP ingest
+      - "8888:8888"             # HLS
+      - "8889:8889"             # WebRTC
+    environment:
+      MTX_PROTOCOLS: tcp
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: ins-qdrant
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6333:6333"   # REST API
+      - "127.0.0.1:6334:6334"   # gRPC
+    volumes:
+      - qdrant_storage:/qdrant/storage
+
+  compreface-db:
+    image: postgres:15-alpine
+    container_name: ins-compreface-db
+    profiles: ["face"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${COMPREFACE_DB_PASSWORD:-changeme_local_only}
+      POSTGRES_DB: compreface
+    volumes:
+      - compreface_db:/var/lib/postgresql/data
+
+  compreface-api:
+    image: exadel/compreface-api:latest
+    container_name: ins-compreface-api
+    profiles: ["face"]
+    restart: unless-stopped
+    depends_on:
+      - compreface-db
+    environment:
+      postgres_url: jdbc:postgresql://compreface-db:5432/compreface
+      postgres_username: postgres
+      postgres_password: ${COMPREFACE_DB_PASSWORD:-changeme_local_only}
+    ports:
+      - "127.0.0.1:8001:8080"
+
+volumes:
+  qdrant_storage:
+  compreface_db:

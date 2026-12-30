@@ -823,8 +823,8 @@ class CameraManager:
                 raise ValueError("file source_uri must be a relative path inside the project directory")
         if source_type == "rtsp":
             lower = cleaned.lower()
-            if not lower.startswith(("rtsp://", "rtsps://", "http://", "https://")):
-                raise ValueError("Phone stream URL must start with rtsp://, rtsps://, http://, or https://")
+            if not lower.startswith(("rtsp://", "rtsps://", "http://", "https://", "qr_stream://")):
+                raise ValueError("Phone stream URL must start with rtsp://, rtsps://, http://, https://, or qr_stream://")
             if any(blocked in lower for blocked in ("169.254.169.254", "metadata.google.internal")):
                 raise ValueError("Stream URL host is not permitted")
 
