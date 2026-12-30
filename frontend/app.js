@@ -1492,10 +1492,11 @@ function openHubDrawer(m) {
     out.textContent = 'Running health check…';
     try {
       const result = await requestJson(`/integrations/${encodeURIComponent(m.id)}/check`, { method: 'POST' });
-      const ok = Boolean(result.available || result.cloned);
+      const isCloned = Boolean(result.cloned ?? m.cloned);
+      const ok = Boolean(result.available || isCloned);
       out.className = `drawer-status-card ${ok ? '' : 'warn'}`;
       const pkgText = result.python_installed ? 'Installed' : (result.pip_package ? `Optional (${result.pip_package} not installed)` : 'Not required');
-      const localText = result.cloned ? 'Present locally' : 'Not cloned yet';
+      const localText = isCloned ? 'Present locally' : 'Not cloned yet';
       out.innerHTML = `<strong>${ok ? 'Healthy — ready for use' : 'Needs setup before running'}</strong><br>Enabled: ${result.enabled ? 'Yes' : 'No'} · Local source: ${escapeHtml(localText)} · Runtime package: ${escapeHtml(pkgText)}`;
       showToast(`Checked ${m.name}.`, 'success');
     } catch (err) {
