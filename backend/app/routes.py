@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 
 from backend.app.models import CameraInfo, IntrusionEventSchema, PlateWatchlistEntry, SystemStatus
 from backend.app.qr_pair import qr_pair_store, resolve_pair_base_url
+from ai.plugins import plugin_hub
 from ai.local_vision import summarize_incident, summary_jobs
 from ai.face_recognition import FaceRecognitionService
 from backend.app.database import SyncDatabase
@@ -148,6 +149,23 @@ async def serve_mobile_cam_page(token: str):
     if not page.is_file():
         raise HTTPException(status_code=404, detail="Mobile camera page missing")
     return FileResponse(str(page), media_type="text/html")
+
+
+# ════════════════ AI INTEGRATIONS HUB & TRAINING DATASETS ════════════════
+
+@router.get("/integrations")
+async def list_integrations():
+    status = plugin_hub.full_registry_status()
+    status["adapters"] = plugin_hub.adapter_statuses()
+    return status
+
+
+@router.get("/training/datasets")
+async def list_training_datasets():
+    manifest = Path(__file__).resolve().parents[2] / "training" / "datasets_manifest.json"
+    if not manifest.is_file():
+        return {"datasets": []}
+    return json.loads(manifest.read_text(encoding="utf-8"))
 
 @router.get("/camera-catalog")
 async def camera_catalog(): return _camera_manager.camera_catalog()

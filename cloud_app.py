@@ -22,6 +22,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 
 from backend.app.qr_pair import qr_pair_store, resolve_pair_base_url
+from integrations.adapters.registry_status import get_integrations_status
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 FRONTEND_DIR = PROJECT_ROOT / "frontend"
@@ -364,6 +365,19 @@ async def serve_mobile_cam_page_cloud(token: str):
     if not page.is_file():
         raise HTTPException(status_code=404, detail="Mobile camera page missing")
     return FileResponse(str(page), media_type="text/html")
+
+
+@app.get("/integrations")
+async def list_integrations_cloud():
+    status = get_integrations_status()
+    status["adapters"] = {}
+    return status
+
+
+@app.get("/training/datasets")
+async def list_training_datasets_cloud():
+    manifest = PROJECT_ROOT / "training" / "datasets_manifest.json"
+    return _load_json(manifest, {"datasets": []})
 
 
 @app.put("/cameras/{camera_id}")

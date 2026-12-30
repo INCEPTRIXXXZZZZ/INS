@@ -86,3 +86,19 @@ def test_ai_plugin_hub_exposes_all_adapters():
     full = plugin_hub.full_registry_status()
     assert full["total"] >= 30
 
+
+def test_cloud_app_integrations_and_datasets_endpoints():
+    from fastapi.testclient import TestClient
+    import cloud_app
+
+    client = TestClient(cloud_app.app)
+    r1 = client.get("/integrations")
+    assert r1.status_code == 200
+    body = r1.json()
+    assert body["total"] >= 30
+    assert len(body["integrations"]) == body["total"]
+
+    r2 = client.get("/training/datasets")
+    assert r2.status_code == 200
+    assert len(r2.json()["datasets"]) >= 9
+

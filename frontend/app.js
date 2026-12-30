@@ -83,6 +83,7 @@ function navigateTo(page) {
   if (page === 'health') renderHealthPage();
   if (page === 'watchlist') loadWatchlist();
   if (page === 'rules') renderRulesPage();
+  if (page === 'hub') renderAiHubPage();
 }
 
 document.querySelectorAll('.nav-item').forEach(item => {
@@ -1384,6 +1385,83 @@ if ($('rulesSearch')) {
     });
   });
 }
+
+// ════════════════ AI HUB & INTEGRATIONS PAGE ════════════════
+
+let hubDataCache = null;
+let hubDatasetsCache = null;
+
+async function renderAiHubPage() {
+  const summaryEl = $('hubSummary');
+  const modulesEl = $('hubModules');
+  const datasetsEl = $('hubDatasets');
+  if (!summaryEl || !modulesEl || !datasetsEl) return;
+
+  try {
+    if (!hubDataCache) hubDataCache = await fetch(`${API}/integrations`).then(r => r.json());
+    if (!hubDatasetsCache) hubDatasetsCache = await fetch(`${API}/training/datasets`).then(r => r.json());
+  } catch (err) {
+    modulesEl.innerHTML = `<p class="empty-state">Could not load AI Hub: ${escapeHtml(err.message)}</p>`;
+    return;
+  }
+
+  const items = hubDataCache.integrations || [];
+  const datasets = hubDatasetsCache.datasets || [];
+  const q = ($('hubSearch')?.value || '').trim().toLowerCase();
+  const pillar = $('hubPillarFilter')?.value || '';
+
+  const filtered = items.filter(m => {
+    if (pillar && m.pillar !== pillar) return false;
+    if (!q) return true;
+    const hay = `${m.id} ${m.name} ${m.pillar} ${m.license} ${(m.tasks || []).join(' ')} ${m.hf_model || ''}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  const adapterReady = Object.values(hubDataCache.adapters || {}).filter(a => a.available).length;
+  summaryEl.innerHTML = `
+    <div class="health-card"><div class="hc-label">TOTAL MODULES</div><div class="hc-value">${escapeHtml(hubDataCache.total ?? items.length)}</div></div>
+    <div class="health-card"><div class="hc-label">CLONED LOCALLY</div><div class="hc-value">${escapeHtml(hubDataCache.cloned_count ?? 0)}</div></div>
+    <div class="health-card"><div class="hc-label">ACTIVE ADAPTERS</div><div class="hc-value">${escapeHtml(adapterReady)}</div></div>
+    <div class="health-card"><div class="hc-label">PILLARS</div><div class="hc-value">${escapeHtml(Object.keys(hubDataCache.pillars || {}).length)}</div></div>
+    <div class="health-card"><div class="hc-label">DATASETS</div><div class="hc-value">${escapeHtml(datasets.length)}</div></div>
+    <div class="health-card"><div class="hc-label">SHOWING</div><div class="hc-value">${escapeHtml(filtered.length)}</div></div>
+  `;
+
+  if (!filtered.length) {
+    modulesEl.innerHTML = '<p class="empty-state">No modules match your search/filter.</p>';
+  } else {
+    modulesEl.innerHTML = filtered.map(m => {
+      const stateCls = m.python_installed ? 'online' : (m.cloned ? 'preview' : 'offline');
+      const stateLabel = m.python_installed ? 'READY' : (m.cloned ? 'CLONED' : 'CATALOGED');
+      const tasks = (m.tasks || []).slice(0, 5).map(t => `<span class="hub-chip">${escapeHtml(t)}</span>`).join('');
+      const hf = m.hf_model ? `<div class="hub-meta">HF: <code>${escapeHtml(m.hf_model)}</code></div>` : '';
+      return `
+        <article class="hub-card">
+          <div class="hub-card-top">
+            <strong>${escapeHtml(m.name)}</strong>
+            <span class="cam-status ${stateCls}">${stateLabel}</span>
+          </div>
+          <div class="hub-meta">${escapeHtml(m.pillar)} · ${escapeHtml(m.mode)} · ${escapeHtml(m.license)}</div>
+          <div class="hub-chips">${tasks}</div>
+          ${hf}
+        </article>`;
+    }).join('');
+  }
+
+  datasetsEl.innerHTML = datasets.map(d => `
+    <article class="hub-card">
+      <div class="hub-card-top">
+        <strong>${escapeHtml(d.id)}</strong>
+        <span class="hub-chip">${escapeHtml(d.category)}</span>
+      </div>
+      <div class="hub-meta">${escapeHtml(d.scale)}</div>
+      <div class="hub-chips">${(d.classes || []).slice(0, 6).map(c => `<span class="hub-chip">${escapeHtml(c)}</span>`).join('')}</div>
+      <div class="hub-meta">Model: ${escapeHtml(d.recommended_model)}</div>
+    </article>`).join('');
+}
+
+if ($('hubSearch')) $('hubSearch').addEventListener('input', renderAiHubPage);
+if ($('hubPillarFilter')) $('hubPillarFilter').addEventListener('change', renderAiHubPage);
 
 if ($('sendTestAlertBtn')) {
   $('sendTestAlertBtn').onclick = async () => {

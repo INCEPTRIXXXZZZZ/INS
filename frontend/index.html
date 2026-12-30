@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=qr-pair-1">
+  <link rel="stylesheet" href="/static/style.css?v=ai-hub-1">
 </head>
 <body>
 
@@ -53,6 +53,9 @@
     </a>
     <a href="#" class="nav-item" data-page="rules">
       <span class="nav-icon">⛊</span><span class="nav-label">Rules</span>
+    </a>
+    <a href="#" class="nav-item" data-page="hub">
+      <span class="nav-icon">◈</span><span class="nav-label">AI Hub</span>
     </a>
     <a href="#" class="nav-item" data-page="health">
       <span class="nav-icon">♡</span><span class="nav-label">Health</span>
@@ -183,6 +186,31 @@
         </div>
       </div>
       <div id="rulesContent" class="rules-grid"></div>
+    </div>
+
+    <!-- ── AI HUB PAGE ── -->
+    <div id="page-hub" class="page">
+      <div class="page-header">
+        <h2>AI Hub &amp; Integrations</h2>
+        <div class="filter-bar">
+          <input id="hubSearch" class="search-input" type="search" placeholder="Search 36 modules &amp; tasks… ( / )" autocomplete="off">
+          <select id="hubPillarFilter">
+            <option value="">All Pillars</option>
+            <option value="streaming_nvr">Streaming &amp; NVR</option>
+            <option value="tracking_analytics">Tracking &amp; Analytics</option>
+            <option value="night_vision">Night Vision</option>
+            <option value="safety_hazards">Safety &amp; Hazards</option>
+            <option value="anpr_identity_privacy">ANPR / Face / Privacy</option>
+            <option value="audio_intelligence">Audio Intelligence</option>
+            <option value="vlm_video_search">VLM Video Search</option>
+          </select>
+        </div>
+      </div>
+      <div id="hubSummary" class="health-cards"></div>
+      <h3 class="sub-heading">Integrated CCTV &amp; AI Modules</h3>
+      <div id="hubModules" class="hub-grid"></div>
+      <h3 class="sub-heading">Training Datasets Catalog</h3>
+      <div id="hubDatasets" class="hub-grid"></div>
     </div>
 
     <!-- ── HEALTH PAGE ── -->
@@ -347,6 +375,6 @@
   <small id="feedHint"></small>
 </dialog>
 
-<script src="/static/app.js?v=qr-pair-1"></script>
+<script src="/static/app.js?v=ai-hub-1"></script>
 </body>
 </html>
