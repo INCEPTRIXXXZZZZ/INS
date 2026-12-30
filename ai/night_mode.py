@@ -33,7 +33,7 @@ class LowLightProcessor:
     brightness normalization are available for controlled testing.
     """
 
-    VALID_METHODS = {"clahe", "gamma", "normalize"}
+    VALID_METHODS = {"clahe", "gamma", "normalize", "zero_dce"}
 
     def __init__(self, config: dict[str, Any] | None = None):
         config = config or {}
@@ -112,6 +112,16 @@ class LowLightProcessor:
             candidate = self._gamma(frame, before_brightness)
         elif self.method == "normalize":
             candidate = self._normalize(frame)
+        elif self.method == "zero_dce":
+            try:
+                from ai.plugins import plugin_hub
+
+                if plugin_hub.night_enhance and plugin_hub.night_enhance.is_available():
+                    candidate = plugin_hub.night_enhance.enhance(frame)
+                else:
+                    candidate = self._clahe(frame)
+            except Exception:
+                candidate = self._clahe(frame)
         else:
             candidate = self._clahe(frame)
         after_brightness = self.brightness_score(candidate)
