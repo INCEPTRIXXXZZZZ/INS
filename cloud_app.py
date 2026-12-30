@@ -578,6 +578,24 @@ async def list_persons():
         return sorted(_store["persons"].values(), key=lambda p: p.get("created_utc", ""), reverse=True)
 
 
+@app.post("/face-gallery/enroll")
+async def enroll_face_cloud():
+    raise HTTPException(
+        status_code=503,
+        detail="Face embedding extraction (YuNet + SFace) runs on the local/edge server (backend/app/main.py). OpenCV and the 37 MB SFace ONNX model are excluded from the lightweight Cloud Standby runtime.",
+    )
+
+
+@app.delete("/face-gallery/persons/{person_id}", status_code=204)
+async def remove_person_cloud(person_id: str):
+    with _store_lock:
+        if person_id not in _store["persons"]:
+            raise HTTPException(status_code=404, detail="Person not found")
+        _store["persons"].pop(person_id, None)
+        _save_store()
+    return Response(status_code=204)
+
+
 @app.websocket("/live/events")
 async def ws_events(websocket: WebSocket):
     await websocket.accept()
