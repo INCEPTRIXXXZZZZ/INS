@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import threading
 import time
 import uuid
 from dataclasses import dataclass, replace
@@ -115,19 +116,26 @@ class OpenCVSFaceBackend:
         self.min_brightness = float(min_brightness)
         self.max_brightness = float(max_brightness)
         self.min_eye_distance = float(min_eye_distance)
+        self._lock = threading.Lock()
+        self._reject_multiple_faces = False
 
     def analyze(self, image: np.ndarray, detection_threshold: float | None = None) -> FaceObservation:
         if image is None or image.size == 0 or min(image.shape[:2]) < 8:
             return FaceObservation(None, None, 0.0, 0.0, "No usable person crop")
 
         height, width = image.shape[:2]
-        self.detector.setScoreThreshold(float(
-            self.detection_threshold if detection_threshold is None else detection_threshold
-        ))
-        self.detector.setInputSize((width, height))
-        _, faces = self.detector.detect(image)
+        threshold = float(self.detection_threshold if detection_threshold is None else detection_threshold)
+        with self._lock:
+            self.detector.setScoreThreshold(threshold)
+            self.detector.setInputSize((width, height))
+            _, faces = self.detector.detect(image)
         if faces is None or len(faces) == 0:
             return FaceObservation(None, None, 0.0, 0.0, "No visible face")
+        if getattr(self, "_reject_multiple_faces", False) and len(faces) > 1:
+            return FaceObservation(
+                None, None, float(max(float(item[-1]) for item in faces)), 0.0,
+                f"Multiple faces detected ({len(faces)}). Enroll a single-person, front-facing photo.",
+            )
 
         face = max(faces, key=lambda item: float(item[-1]))
         x, y, face_width, face_height = [int(round(value)) for value in face[:4]]
@@ -179,36 +187,43 @@ class OpenCVSFaceBackend:
         manually rotated pixels can leave the face sideways and compression can
         lower YuNet's score despite an otherwise usable face.
         """
-        primary = self.analyze(image)
-        if primary.face_bbox is not None:
-            return primary
+        previous_flag = getattr(self, "_reject_multiple_faces", False)
+        self._reject_multiple_faces = True
+        try:
+            primary = self.analyze(image)
+            if primary.face_bbox is not None or "Multiple faces detected" in primary.reason:
+                return primary
 
-        candidates = [
-            image,
-            cv2.rotate(image, cv2.ROTATE_90_CLOCKWISE),
-            cv2.rotate(image, cv2.ROTATE_90_COUNTERCLOCKWISE),
-            cv2.rotate(image, cv2.ROTATE_180),
-        ]
+            candidates = [
+                image,
+                cv2.rotate(image, cv2.ROTATE_90_CLOCKWISE),
+                cv2.rotate(image, cv2.ROTATE_90_COUNTERCLOCKWISE),
+                cv2.rotate(image, cv2.ROTATE_180),
+            ]
 
-        best = primary
-        for index, candidate in enumerate(candidates):
-            # Rotation multiplies false-positive opportunities. Do not accept
-            # a weak wall/door pattern merely because one orientation scores
-            # above the permissive upright-photo fallback threshold.
-            threshold = self.enrollment_detection_threshold if index == 0 else max(.80, self.enrollment_detection_threshold)
-            observation = self.analyze(candidate, threshold)
-            if observation.face_bbox is None:
-                continue
-            if observation.embedding is not None:
-                return observation
-            if best.face_bbox is None or observation.quality_score > best.quality_score:
-                best = observation
-        if best.face_bbox is not None:
-            return best
-        return FaceObservation(
-            None, None, 0.0, 0.0,
-            "No face detected after checking phone-photo orientation. Use a clear, front-facing photo with the face filling more of the image",
-        )
+            best = primary
+            for index, candidate in enumerate(candidates):
+                # Rotation multiplies false-positive opportunities. Do not accept
+                # a weak wall/door pattern merely because one orientation scores
+                # above the permissive upright-photo fallback threshold.
+                threshold = self.enrollment_detection_threshold if index == 0 else max(.80, self.enrollment_detection_threshold)
+                observation = self.analyze(candidate, threshold)
+                if "Multiple faces detected" in observation.reason:
+                    return observation
+                if observation.face_bbox is None:
+                    continue
+                if observation.embedding is not None:
+                    return observation
+                if best.face_bbox is None or observation.quality_score > best.quality_score:
+                    best = observation
+            if best.face_bbox is not None:
+                return best
+            return FaceObservation(
+                None, None, 0.0, 0.0,
+                "No face detected after checking phone-photo orientation. Use a clear, front-facing photo with the face filling more of the image",
+            )
+        finally:
+            self._reject_multiple_faces = previous_flag
 
 
 @dataclass

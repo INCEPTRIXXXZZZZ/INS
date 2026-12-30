@@ -113,43 +113,47 @@ class Database:
             await self._db.close()
 
     async def insert_event(self, event: IntrusionEventSchema) -> None:
-        """Insert a new intrusion event."""
-        await self._db.execute(
-            """
-            INSERT INTO events (event_id, event_type, timestamp_utc, camera_id,
-                               track_id, object_type, confidence, zone_id,
-                               severity, explanation, status, acknowledged_at, resolved_at, operator_note,
-                               evidence_path, score,
-                               timestamp, description, metadata, snapshot_path, clip_path,
-                               sync_state, sync_attempts, last_sync_error, synced_utc)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                event.event_id,
-                event.event_type,
-                event.timestamp_utc,
-                event.camera_id,
-                event.track_id,
-                event.object_type,
-                event.confidence,
-                event.zone_id,
-                event.severity,
-                event.explanation,
-                event.status, event.acknowledged_at, event.resolved_at, event.operator_note,
-                event.evidence_path, event.score,
-                event.timestamp or event.timestamp_utc,
-                event.description or event.explanation,
-                json.dumps(event.metadata),
-                event.snapshot_path,
-                event.clip_path,
-                event.sync_state,
-                event.sync_attempts,
-                event.last_sync_error,
-                event.synced_utc,
-            ),
-        )
-        await self._upsert_incident(event.model_dump())
-        await self._db.commit()
+        """Insert a new intrusion event atomically with its correlated incident."""
+        try:
+            await self._db.execute(
+                """
+                INSERT INTO events (event_id, event_type, timestamp_utc, camera_id,
+                                   track_id, object_type, confidence, zone_id,
+                                   severity, explanation, status, acknowledged_at, resolved_at, operator_note,
+                                   evidence_path, score,
+                                   timestamp, description, metadata, snapshot_path, clip_path,
+                                   sync_state, sync_attempts, last_sync_error, synced_utc)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    event.event_id,
+                    event.event_type,
+                    event.timestamp_utc,
+                    event.camera_id,
+                    event.track_id,
+                    event.object_type,
+                    event.confidence,
+                    event.zone_id,
+                    event.severity,
+                    event.explanation,
+                    event.status, event.acknowledged_at, event.resolved_at, event.operator_note,
+                    event.evidence_path, event.score,
+                    event.timestamp or event.timestamp_utc,
+                    event.description or event.explanation,
+                    json.dumps(event.metadata),
+                    event.snapshot_path,
+                    event.clip_path,
+                    event.sync_state,
+                    event.sync_attempts,
+                    event.last_sync_error,
+                    event.synced_utc,
+                ),
+            )
+            await self._upsert_incident(event.model_dump())
+            await self._db.commit()
+        except Exception:
+            await self._db.rollback()
+            raise
 
     async def _upsert_incident(self, event: dict) -> None:
         metadata = event.get("metadata") or {}

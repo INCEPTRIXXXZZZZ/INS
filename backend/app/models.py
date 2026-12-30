@@ -86,6 +86,16 @@ class PlateWatchlistEntry(BaseModel):
     """Operator-provided watchlist record; no biometric identity data is stored."""
     plate: str = Field(..., min_length=2, max_length=20)
     label: str = Field(..., min_length=1, max_length=100)
-    severity: str = Field(default="high", pattern="^(low|warning|high)$")
+    severity: str = Field(default="HIGH")
     notes: Optional[str] = Field(default=None, max_length=500)
     enabled: bool = True
+
+    @field_validator("severity", mode="before")
+    @classmethod
+    def _normalize_severity(cls, value: Any) -> str:
+        normalized = str(value or "HIGH").strip().upper()
+        if normalized == "WARNING":
+            normalized = "MEDIUM"
+        if normalized not in {"INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL"}:
+            raise ValueError("severity must be one of INFO, LOW, MEDIUM, HIGH, CRITICAL")
+        return normalized

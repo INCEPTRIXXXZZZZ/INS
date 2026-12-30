@@ -78,15 +78,17 @@ class C2SyncService:
         self._task: asyncio.Task | None = None
         self.last_success_utc: str | None = None
         self.last_error: str | None = None
+        self._client: httpx.AsyncClient | None = None
 
     @property
     def operational(self) -> bool:
         return self.config.enabled and bool(self.config.endpoint)
 
     async def _http_send(self, endpoint: str, payload: dict, headers: dict, timeout: float) -> None:
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            response = await client.post(endpoint, json=payload, headers=headers)
-            response.raise_for_status()
+        if self._client is None or self._client.is_closed:
+            self._client = httpx.AsyncClient(timeout=timeout)
+        response = await self._client.post(endpoint, json=payload, headers=headers, timeout=timeout)
+        response.raise_for_status()
 
     def start(self) -> None:
         if not self.operational or self._task is not None:
@@ -100,6 +102,9 @@ class C2SyncService:
         if self._task:
             await self._task
             self._task = None
+        if self._client is not None and not self._client.is_closed:
+            await self._client.aclose()
+            self._client = None
 
     def notify(self) -> None:
         """Wake the async worker after local persistence; safe only on its event loop."""
