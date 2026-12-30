@@ -862,6 +862,10 @@ dialog small { display: block; margin-top: 8px; color: var(--text-3); font-size:
 .toast-error { border-left-color: var(--red); }
 .toast-success { border-left-color: var(--green); }
 .toast-hide { opacity: 0; }
+.search-input { background: var(--bg-2, #111827); color: var(--text, #f8fafc); border: 1px solid var(--border, #1e293b); border-radius: 6px; padding: 6px 10px; font-size: 12px; min-width: 190px; }
+.search-input:focus { outline: none; border-color: var(--blue, #3b82f6); }
+.live-alerts-actions { display: flex; align-items: center; gap: 8px; }
+.page-header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 800px) {
   #sidebar { display: none; }
   .branding .subtitle { display: none; }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>IBVAP Command Center</title>
   <meta name="description" content="Intelligent Border Video Analytics Platform — Real-time surveillance command center">
-  <link rel="stylesheet" href="/static/style.css?v=audit-fix-2">
+  <link rel="stylesheet" href="/static/style.css?v=ux-upgrade-1">
 </head>
 <body>
 
@@ -81,7 +81,10 @@
         <aside class="event-rail">
           <div class="section-bar">
             <h2>Live Alerts</h2>
-            <span id="eventCount" class="badge">0</span>
+            <div class="live-alerts-actions">
+              <button id="sendTestAlertBtn" class="btn btn-secondary btn-sm" title="Send a sample TEST alert to verify live WebSocket, drawer, and workflow">Test Alert</button>
+              <span id="eventCount" class="badge">0</span>
+            </div>
           </div>
           <div id="eventsList" class="event-list">
             <p class="empty-state">Waiting for events…</p>
@@ -94,7 +97,10 @@
     <div id="page-cameras" class="page">
       <div class="page-header">
         <h2>Camera Management</h2>
-        <button id="addCameraBtn" class="btn btn-primary">+ Add Camera</button>
+        <div class="page-header-actions">
+          <input id="cameraSearch" class="search-input" type="search" placeholder="Search cameras… ( / )" autocomplete="off">
+          <button id="addCameraBtn" class="btn btn-primary">+ Add Camera</button>
+        </div>
       </div>
       <div id="cameraCards" class="camera-mgmt-grid"></div>
     </div>
@@ -104,6 +110,7 @@
       <div class="page-header">
         <h2>Incident History</h2>
         <div class="filter-bar">
+          <input id="filterSearch" class="search-input" type="search" placeholder="Search incidents… ( / )" autocomplete="off">
           <select id="filterCamera"><option value="">All Cameras</option></select>
           <select id="filterSeverity">
             <option value="">All Severities</option>
@@ -119,6 +126,8 @@
             <option value="ACKNOWLEDGED">Acknowledged</option>
             <option value="RESOLVED">Resolved</option>
           </select>
+          <button id="clearFiltersBtn" class="btn btn-secondary btn-sm" title="Reset search and filters">Reset</button>
+          <button id="exportCsvBtn" class="btn btn-secondary btn-sm" title="Download filtered incidents as CSV">Export CSV</button>
           <button id="clearHistoryBtn" class="btn btn-danger btn-sm">Clear History</button>
         </div>
       </div>
@@ -166,6 +175,9 @@
     <div id="page-rules" class="page">
       <div class="page-header">
         <h2>Rules Configuration</h2>
+        <div class="page-header-actions">
+          <input id="rulesSearch" class="search-input" type="search" placeholder="Filter camera rules… ( / )" autocomplete="off">
+        </div>
       </div>
       <div id="rulesContent" class="rules-grid"></div>
     </div>
@@ -312,6 +324,6 @@
   <small id="feedHint"></small>
 </dialog>
 
-<script src="/static/app.js?v=audit-fix-1"></script>
+<script src="/static/app.js?v=ux-upgrade-1"></script>
 </body>
 </html>

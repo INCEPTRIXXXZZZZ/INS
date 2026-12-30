@@ -561,10 +561,13 @@ function connectWebSocket() {
 
 // ════════════════ INCIDENTS PAGE ════════════════
 
+let lastFilteredIncidents = [];
+
 async function renderIncidents() {
   const camFilter = $('filterCamera').value;
   const sevFilter = $('filterSeverity').value;
   const statusFilter = $('filterStatus').value;
+  const searchQuery = ($('filterSearch')?.value || '').trim().toLowerCase();
 
   let filtered = [];
   try { filtered = await (await fetch(`${API}/incidents?limit=200`)).json(); }
@@ -574,6 +577,12 @@ async function renderIncidents() {
   if (camFilter) filtered = filtered.filter(e => e.camera_id === camFilter);
   if (sevFilter) filtered = filtered.filter(e => String(e.severity).toLowerCase() === sevFilter);
   if (statusFilter) filtered = filtered.filter(e => e.status === statusFilter);
+  if (searchQuery) {
+    filtered = filtered.filter(e =>
+      `${e.incident_id} ${e.camera_id} ${e.title} ${e.severity} ${e.status}`.toLowerCase().includes(searchQuery)
+    );
+  }
+  lastFilteredIncidents = filtered;
 
   const table = $('incidentTable');
   table.innerHTML = `
@@ -1214,6 +1223,104 @@ $('localVideoPicker').onchange = () => {
     $('sourceUri').value = $('localVideoPicker').value;
   }
 };
+
+// ════════════════ USER-FRIENDLY CONTROLS & SHORTCUTS ════════════════
+
+if ($('filterSearch')) {
+  $('filterSearch').addEventListener('input', () => renderIncidents());
+}
+
+if ($('clearFiltersBtn')) {
+  $('clearFiltersBtn').onclick = () => {
+    if ($('filterSearch')) $('filterSearch').value = '';
+    $('filterCamera').value = '';
+    $('filterSeverity').value = '';
+    $('filterStatus').value = '';
+    renderIncidents();
+  };
+}
+
+if ($('exportCsvBtn')) {
+  $('exportCsvBtn').onclick = () => {
+    const rows = lastFilteredIncidents || [];
+    if (!rows.length) { showToast('No incidents to export.', 'info'); return; }
+    const esc = value => `"${String(value ?? '').replaceAll('"', '""')}"`;
+    const header = ['incident_id', 'last_seen', 'camera_id', 'severity', 'status', 'event_count', 'title'].join(',');
+    const body = rows.map(r => [r.incident_id, r.last_seen, r.camera_id, r.severity, r.status, r.event_count, r.title].map(esc).join(',')).join('\n');
+    const blob = new Blob([`${header}\n${body}\n`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `ibvap-incidents-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${rows.length} incident(s) to CSV.`, 'success');
+  };
+}
+
+if ($('cameraSearch')) {
+  $('cameraSearch').addEventListener('input', () => {
+    const q = $('cameraSearch').value.trim().toLowerCase();
+    document.querySelectorAll('#cameraCards .cam-mgmt-card').forEach(card => {
+      card.style.display = !q || card.textContent.toLowerCase().includes(q) ? '' : 'none';
+    });
+  });
+}
+
+if ($('rulesSearch')) {
+  $('rulesSearch').addEventListener('input', () => {
+    const q = $('rulesSearch').value.trim().toLowerCase();
+    document.querySelectorAll('#rulesContent .rules-card').forEach(card => {
+      card.style.display = !q || card.textContent.toLowerCase().includes(q) ? '' : 'none';
+    });
+  });
+}
+
+if ($('sendTestAlertBtn')) {
+  $('sendTestAlertBtn').onclick = async () => {
+    const btn = $('sendTestAlertBtn');
+    const camId = selectedCamera || cameras[0]?.camera_id || 'north_gate';
+    btn.disabled = true;
+    try {
+      const event = await requestJson('/events', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event_type: 'test_alert',
+          camera_id: camId,
+          severity: 'MEDIUM',
+          score: 65,
+          confidence: 0.99,
+          explanation: `[TEST] Operator verification alert on ${camId}`,
+          metadata: { test_event: true, priority_reasons: ['Manual operator pipeline check'] },
+        }),
+      });
+      addEvent(event, true);
+      showToast(`Test alert sent for ${camId}.`, 'success');
+    } catch (error) {
+      showToast(`Could not send test alert: ${error.message}`, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  };
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && drawer.classList.contains('open')) {
+    closeDrawer();
+    return;
+  }
+  const tag = document.activeElement?.tagName;
+  if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+    const activeSearch = document.querySelector('.page.active .search-input');
+    if (activeSearch) {
+      e.preventDefault();
+      activeSearch.focus();
+    }
+  }
+});
 
 // ════════════════ INITIALIZATION ════════════════
 
