@@ -84,6 +84,7 @@ function navigateTo(page) {
   if (page === 'watchlist') loadWatchlist();
   if (page === 'rules') renderRulesPage();
   if (page === 'hub') renderAiHubPage();
+  if (page === 'search') renderSearchPage();
 }
 
 document.querySelectorAll('.nav-item').forEach(item => {
@@ -1222,6 +1223,11 @@ $('addCameraBtn').onclick = async () => {
   $('fireSmokeEnabled').checked = true;
   $('poseEnabled').checked = true;
   $('audioEnabled').checked = true;
+  if ($('ppeEnabled')) $('ppeEnabled').checked = false;
+  if ($('weaponEnabled')) $('weaponEnabled').checked = false;
+  if ($('privacyBlurEnabled')) $('privacyBlurEnabled').checked = false;
+  if ($('vadEnabled')) $('vadEnabled').checked = false;
+  if ($('semanticIndexEnabled')) $('semanticIndexEnabled').checked = false;
   $('nightModeMethod').value = 'clahe';
   $('nightModeThreshold').value = 55;
   updateAnalyticsPriorityControls();
@@ -1292,6 +1298,11 @@ $('saveFeed').onclick = async () => {
       pose: { enabled: $('poseEnabled').checked },
       fire_smoke: { enabled: $('fireSmokeEnabled').checked },
       audio: { enabled: $('audioEnabled').checked },
+      ppe: { enabled: Boolean($('ppeEnabled')?.checked) },
+      weapon: { enabled: Boolean($('weaponEnabled')?.checked) },
+      privacy_blur: { enabled: Boolean($('privacyBlurEnabled')?.checked) },
+      audio_vad: { enabled: Boolean($('vadEnabled')?.checked) },
+      semantic_search: { enabled: Boolean($('semanticIndexEnabled')?.checked) },
       night_mode: { enabled: $('nightModeEnabled').checked, method: $('nightModeMethod').value, brightness_threshold: Math.max(1, Math.min(254, Number($('nightModeThreshold').value) || 55)) },
       event_cooldown_seconds: 5
     }
@@ -1390,6 +1401,70 @@ if ($('rulesSearch')) {
 
 let hubDataCache = null;
 let hubDatasetsCache = null;
+let hubActiveFilter = 'all';
+
+function hubInstallCommand(m) {
+  if (m.pip_package) return `pip install ${m.pip_package}`;
+  if (m.mode === 'docker_service') return `docker compose -f docker-compose.integrations.yml up -d ${m.id}`;
+  return `python scripts/import_integrations.py --ids ${m.id}`;
+}
+
+function openHubDrawer(m) {
+  $('drawerTitle').textContent = m.name;
+  const cmd = hubInstallCommand(m);
+  const hf = m.hf_model ? `<div class="drawer-field"><strong>Hugging Face Model</strong><code class="drawer-code">${escapeHtml(m.hf_model)}</code></div>` : '';
+  $('drawerBody').innerHTML = `
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+      <span class="hub-chip">${escapeHtml(m.pillar)}</span>
+      <span class="hub-chip">${escapeHtml(m.mode)}</span>
+      <span class="hub-chip ${m.commercial_ok ? 'commercial' : ''}">${m.commercial_ok ? 'COMMERCIAL OK' : 'CHECK LICENSE'}</span>
+    </div>
+    <p style="font-size:12px;color:var(--text-2);margin-bottom:12px;"><strong>License:</strong> ${escapeHtml(m.license)}</p>
+    <p style="font-size:12px;color:var(--text-2);margin-bottom:12px;"><strong>Tasks:</strong></p>
+    <div class="hub-chips" style="margin-bottom:14px;">${(m.tasks || []).map(t => `<span class="hub-chip">${escapeHtml(t)}</span>`).join('')}</div>
+    ${hf}
+    <p style="font-size:12px;color:var(--text-2);margin:14px 0 6px;"><strong>Setup Command:</strong></p>
+    <code class="drawer-code">${escapeHtml(cmd)}</code>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+      <button type="button" class="btn btn-secondary btn-sm" id="hubCopyCmdBtn">Copy Command</button>
+      <button type="button" class="btn btn-primary btn-sm" id="hubRunCheckBtn">Run Adapter Check</button>
+    </div>
+    <pre id="hubCheckOut" class="drawer-code" style="margin-top:12px;" hidden></pre>
+  `;
+  $('hubCopyCmdBtn').onclick = async () => {
+    try { await navigator.clipboard.writeText(cmd); showToast('Setup command copied.', 'success'); }
+    catch { showToast(cmd, 'info'); }
+  };
+  $('hubRunCheckBtn').onclick = async () => {
+    const out = $('hubCheckOut');
+    out.hidden = false;
+    out.textContent = 'Checking adapter…';
+    try {
+      const result = await requestJson(`/integrations/${encodeURIComponent(m.id)}/check`, { method: 'POST' });
+      out.textContent = JSON.stringify(result, null, 2);
+      showToast(`Health check complete for ${m.id}.`, 'success');
+    } catch (err) {
+      out.textContent = `Error: ${err.message}`;
+    }
+  };
+  drawer.classList.add('open');
+}
+
+async function toggleHubModule(id, enabled) {
+  try {
+    await requestJson(`/integrations/${encodeURIComponent(id)}/toggle`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled }),
+    });
+    const item = (hubDataCache?.integrations || []).find(x => x.id === id);
+    if (item) item.enabled = enabled;
+    showToast(`${id} ${enabled ? 'enabled' : 'disabled'}.`, 'success');
+    renderAiHubPage();
+  } catch (err) {
+    showToast(`Toggle failed: ${err.message}`, 'error');
+  }
+}
 
 async function renderAiHubPage() {
   const summaryEl = $('hubSummary');
@@ -1412,16 +1487,20 @@ async function renderAiHubPage() {
 
   const filtered = items.filter(m => {
     if (pillar && m.pillar !== pillar) return false;
+    if (hubActiveFilter === 'enabled' && !m.enabled) return false;
+    if (hubActiveFilter === 'cloned' && !m.cloned) return false;
+    if (hubActiveFilter === 'ready' && !m.python_installed) return false;
+    if (hubActiveFilter === 'commercial' && !m.commercial_ok) return false;
     if (!q) return true;
     const hay = `${m.id} ${m.name} ${m.pillar} ${m.license} ${(m.tasks || []).join(' ')} ${m.hf_model || ''}`.toLowerCase();
     return hay.includes(q);
   });
 
-  const adapterReady = Object.values(hubDataCache.adapters || {}).filter(a => a.available).length;
+  const enabledCount = items.filter(m => m.enabled).length;
   summaryEl.innerHTML = `
     <div class="health-card"><div class="hc-label">TOTAL MODULES</div><div class="hc-value">${escapeHtml(hubDataCache.total ?? items.length)}</div></div>
     <div class="health-card"><div class="hc-label">CLONED LOCALLY</div><div class="hc-value">${escapeHtml(hubDataCache.cloned_count ?? 0)}</div></div>
-    <div class="health-card"><div class="hc-label">ACTIVE ADAPTERS</div><div class="hc-value">${escapeHtml(adapterReady)}</div></div>
+    <div class="health-card"><div class="hc-label">ENABLED</div><div class="hc-value">${escapeHtml(enabledCount)}</div></div>
     <div class="health-card"><div class="hc-label">PILLARS</div><div class="hc-value">${escapeHtml(Object.keys(hubDataCache.pillars || {}).length)}</div></div>
     <div class="health-card"><div class="hc-label">DATASETS</div><div class="hc-value">${escapeHtml(datasets.length)}</div></div>
     <div class="health-card"><div class="hc-label">SHOWING</div><div class="hc-value">${escapeHtml(filtered.length)}</div></div>
@@ -1433,19 +1512,33 @@ async function renderAiHubPage() {
     modulesEl.innerHTML = filtered.map(m => {
       const stateCls = m.python_installed ? 'online' : (m.cloned ? 'preview' : 'offline');
       const stateLabel = m.python_installed ? 'READY' : (m.cloned ? 'CLONED' : 'CATALOGED');
-      const tasks = (m.tasks || []).slice(0, 5).map(t => `<span class="hub-chip">${escapeHtml(t)}</span>`).join('');
-      const hf = m.hf_model ? `<div class="hub-meta">HF: <code>${escapeHtml(m.hf_model)}</code></div>` : '';
+      const tasks = (m.tasks || []).slice(0, 4).map(t => `<span class="hub-chip">${escapeHtml(t)}</span>`).join('');
       return `
-        <article class="hub-card">
+        <article class="hub-card" data-hub-id="${escapeHtml(m.id)}">
           <div class="hub-card-top">
             <strong>${escapeHtml(m.name)}</strong>
             <span class="cam-status ${stateCls}">${stateLabel}</span>
           </div>
-          <div class="hub-meta">${escapeHtml(m.pillar)} · ${escapeHtml(m.mode)} · ${escapeHtml(m.license)}</div>
+          <div class="hub-meta">${escapeHtml(m.pillar)} · ${escapeHtml(m.license)}</div>
           <div class="hub-chips">${tasks}</div>
-          ${hf}
+          <div class="hub-card-actions">
+            <label class="switch-label">
+              <input type="checkbox" class="hub-toggle-input" data-id="${escapeHtml(m.id)}" ${m.enabled ? 'checked' : ''}>
+              <span>${m.enabled ? 'ON' : 'OFF'}</span>
+            </label>
+            <button type="button" class="btn btn-secondary btn-sm hub-inspect-btn" data-id="${escapeHtml(m.id)}">Inspect</button>
+          </div>
         </article>`;
     }).join('');
+    modulesEl.querySelectorAll('.hub-toggle-input').forEach(el => {
+      el.onchange = () => toggleHubModule(el.dataset.id, el.checked);
+    });
+    modulesEl.querySelectorAll('.hub-inspect-btn').forEach(btn => {
+      btn.onclick = () => {
+        const item = items.find(x => x.id === btn.dataset.id);
+        if (item) openHubDrawer(item);
+      };
+    });
   }
 
   datasetsEl.innerHTML = datasets.map(d => `
@@ -1460,8 +1553,81 @@ async function renderAiHubPage() {
     </article>`).join('');
 }
 
+document.querySelectorAll('#hubStatusPills [data-hub-filter]').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('#hubStatusPills [data-hub-filter]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    hubActiveFilter = btn.dataset.hubFilter;
+    renderAiHubPage();
+  };
+});
+
 if ($('hubSearch')) $('hubSearch').addEventListener('input', renderAiHubPage);
 if ($('hubPillarFilter')) $('hubPillarFilter').addEventListener('change', renderAiHubPage);
+
+// ════════════════ NATURAL-LANGUAGE SEARCH PAGE ════════════════
+
+async function runGlobalSearch() {
+  const q = ($('globalSearchInput')?.value || '').trim();
+  const cam = $('searchCamera')?.value || '';
+  const sev = $('searchSeverity')?.value || '';
+  const resultsEl = $('searchResults');
+  const summaryEl = $('searchSummary');
+  if (!resultsEl) return;
+  try {
+    const params = new URLSearchParams({ q, limit: '60' });
+    if (cam) params.set('camera_id', cam);
+    if (sev) params.set('severity', sev);
+    const data = await fetch(`${API}/search?${params.toString()}`).then(r => r.json());
+    if ($('searchModeBadge')) {
+      $('searchModeBadge').textContent = data.mode === 'siglip_qdrant' ? 'SIGLIP + QDRANT' : 'INDEXED KEYWORD';
+    }
+    if (summaryEl) {
+      summaryEl.textContent = `${data.count} matching event(s)${q ? ` for "${q}"` : ''}.`;
+    }
+    if (!data.results?.length) {
+      resultsEl.innerHTML = '<p class="empty-state">No matching events yet. Send a Test Alert on the Dashboard or adjust your query.</p>';
+      return;
+    }
+    resultsEl.innerHTML = data.results.map(ev => `
+      <article class="hub-card" style="cursor:pointer;" data-event-id="${escapeHtml(ev.event_id)}">
+        <div class="hub-card-top">
+          <strong>${escapeHtml(ev.event_type)}</strong>
+          <span class="hub-chip">${escapeHtml(ev.severity)}</span>
+        </div>
+        <div class="hub-meta">${escapeHtml(ev.camera_id)} · ${escapeHtml(String(ev.timestamp_utc || '').replace('T', ' ').slice(0, 19))}</div>
+        <p style="font-size:12px;color:var(--text);margin:0;">${escapeHtml(ev.explanation || '')}</p>
+        <div class="hub-chips">
+          <span class="hub-chip">${escapeHtml(ev.status)}</span>
+          <span class="hub-chip">score ${escapeHtml(ev.search_score)}</span>
+        </div>
+      </article>`).join('');
+    resultsEl.querySelectorAll('[data-event-id]').forEach(card => {
+      card.onclick = () => {
+        const ev = data.results.find(x => x.event_id === card.dataset.eventId);
+        if (ev) openDrawer(ev);
+      };
+    });
+  } catch (err) {
+    resultsEl.innerHTML = `<p class="empty-state">Search error: ${escapeHtml(err.message)}</p>`;
+  }
+}
+
+function renderSearchPage() {
+  const camSel = $('searchCamera');
+  if (camSel) {
+    const current = camSel.value;
+    camSel.innerHTML = '<option value="">All Cameras</option>' +
+      cameraCatalog.map(c => `<option value="${escapeHtml(c.camera_id)}">${escapeHtml(c.name || c.camera_id)}</option>`).join('');
+    camSel.value = current;
+  }
+  runGlobalSearch();
+}
+
+if ($('globalSearchBtn')) $('globalSearchBtn').onclick = runGlobalSearch;
+if ($('globalSearchInput')) $('globalSearchInput').addEventListener('keydown', e => { if (e.key === 'Enter') runGlobalSearch(); });
+if ($('searchCamera')) $('searchCamera').onchange = runGlobalSearch;
+if ($('searchSeverity')) $('searchSeverity').onchange = runGlobalSearch;
 
 if ($('sendTestAlertBtn')) {
   $('sendTestAlertBtn').onclick = async () => {

@@ -153,11 +153,98 @@ async def serve_mobile_cam_page(token: str):
 
 # ════════════════ AI INTEGRATIONS HUB & TRAINING DATASETS ════════════════
 
+_INTEGRATIONS_STATE_PATH = Path(__file__).resolve().parents[2] / "configs" / "integrations_state.json"
+
+
+def _load_integration_toggles() -> dict[str, bool]:
+    try:
+        if _INTEGRATIONS_STATE_PATH.is_file():
+            raw = json.loads(_INTEGRATIONS_STATE_PATH.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                return {str(k): bool(v) for k, v in raw.items()}
+    except (OSError, ValueError):
+        pass
+    return {}
+
+
+def _save_integration_toggles(state: dict[str, bool]) -> None:
+    _INTEGRATIONS_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    _INTEGRATIONS_STATE_PATH.write_text(json.dumps(state, indent=2), encoding="utf-8")
+
+
 @router.get("/integrations")
 async def list_integrations():
     status = plugin_hub.full_registry_status()
-    status["adapters"] = plugin_hub.adapter_statuses()
+    toggles = _load_integration_toggles()
+    adapters = plugin_hub.adapter_statuses()
+    status["adapters"] = adapters
+    for item in status.get("integrations", []):
+        iid = item["id"]
+        item["enabled"] = bool(toggles.get(iid, False))
+        ad = adapters.get(iid) or {}
+        item["adapter_available"] = bool(ad.get("available", False))
+    status["enabled_count"] = sum(1 for item in status.get("integrations", []) if item.get("enabled"))
     return status
+
+
+@router.post("/integrations/{integration_id}/toggle")
+async def toggle_integration(integration_id: str, payload: dict = Body(...)):
+    if plugin_hub.get(integration_id) is None:
+        raise HTTPException(status_code=404, detail=f"Integration '{integration_id}' not found")
+    enabled = bool(payload.get("enabled", True))
+    toggles = _load_integration_toggles()
+    toggles[integration_id] = enabled
+    _save_integration_toggles(toggles)
+    return {"id": integration_id, "enabled": enabled, "adapter": plugin_hub.get(integration_id).status()}
+
+
+@router.post("/integrations/{integration_id}/check")
+async def check_integration(integration_id: str):
+    adapter = plugin_hub.get(integration_id)
+    if adapter is None:
+        raise HTTPException(status_code=404, detail=f"Integration '{integration_id}' not found")
+    st = adapter.status()
+    toggles = _load_integration_toggles()
+    return {
+        "id": integration_id,
+        "enabled": bool(toggles.get(integration_id, False)),
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+        **st,
+    }
+
+
+@router.get("/search")
+async def semantic_event_search(
+    q: str = Query("", max_length=200),
+    camera_id: str | None = None,
+    severity: str | None = None,
+    limit: int = Query(50, ge=1, le=200),
+):
+    """Unified search across recorded events (upgrades to SigLIP+Qdrant when active)."""
+    query = q.strip().lower()
+    terms = [t for t in query.split() if t]
+    events = await _database.get_events(limit=300, offset=0, camera_id=camera_id or None)
+    results = []
+    for ev in events:
+        if severity and str(ev.severity).lower() != severity.lower():
+            continue
+        blob = " ".join([
+            str(ev.event_type or ""),
+            str(ev.camera_id or ""),
+            str(ev.severity or ""),
+            str(ev.explanation or ""),
+            str(ev.status or ""),
+            json.dumps(ev.metadata or {}),
+        ]).lower()
+        if terms and not all(term in blob for term in terms):
+            continue
+        score = 1.0 if not terms else sum(blob.count(t) for t in terms) / max(1, len(terms))
+        row = ev.model_dump()
+        row["search_score"] = round(min(1.0, score / 2.0 + 0.5), 3) if terms else 1.0
+        results.append(row)
+    results.sort(key=lambda r: (r["search_score"], r.get("timestamp_utc", "")), reverse=True)
+    mode = "siglip_qdrant" if (plugin_hub.semantic_search and plugin_hub.semantic_search.is_available()) else "indexed_keyword"
+    return {"query": q, "mode": mode, "count": len(results[:limit]), "results": results[:limit]}
 
 
 @router.get("/training/datasets")

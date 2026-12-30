@@ -372,9 +372,82 @@ async def list_integrations_cloud():
     from ai.plugins import plugin_hub
 
     status = get_integrations_status()
-    status["adapters"] = plugin_hub.adapter_statuses()
+    adapters = plugin_hub.adapter_statuses()
+    status["adapters"] = adapters
     status["adapter_count"] = len(plugin_hub.adapters)
+    with _store_lock:
+        toggles = dict(_store.get("integration_toggles") or {})
+    for item in status.get("integrations", []):
+        iid = item["id"]
+        item["enabled"] = bool(toggles.get(iid, False))
+        item["adapter_available"] = bool((adapters.get(iid) or {}).get("available", False))
+    status["enabled_count"] = sum(1 for item in status.get("integrations", []) if item.get("enabled"))
     return status
+
+
+@app.post("/integrations/{integration_id}/toggle")
+async def toggle_integration_cloud(integration_id: str, payload: dict = Body(...)):
+    from ai.plugins import plugin_hub
+
+    adapter = plugin_hub.get(integration_id)
+    if adapter is None:
+        raise HTTPException(status_code=404, detail=f"Integration '{integration_id}' not found")
+    enabled = bool(payload.get("enabled", True))
+    with _store_lock:
+        toggles = dict(_store.get("integration_toggles") or {})
+        toggles[integration_id] = enabled
+        _store["integration_toggles"] = toggles
+        _save_store()
+    return {"id": integration_id, "enabled": enabled, "adapter": adapter.status()}
+
+
+@app.post("/integrations/{integration_id}/check")
+async def check_integration_cloud(integration_id: str):
+    from ai.plugins import plugin_hub
+
+    adapter = plugin_hub.get(integration_id)
+    if adapter is None:
+        raise HTTPException(status_code=404, detail=f"Integration '{integration_id}' not found")
+    with _store_lock:
+        enabled = bool((_store.get("integration_toggles") or {}).get(integration_id, False))
+    return {"id": integration_id, "enabled": enabled, "checked_at": _utc_now(), **adapter.status()}
+
+
+@app.get("/search")
+async def search_events_cloud(
+    q: str = Query("", max_length=200),
+    camera_id: str | None = None,
+    severity: str | None = None,
+    limit: int = Query(50, ge=1, le=200),
+):
+    from ai.plugins import plugin_hub
+
+    terms = [t for t in q.strip().lower().split() if t]
+    with _store_lock:
+        rows = list(_store["events"].values())
+    results = []
+    for ev in rows:
+        if camera_id and ev.get("camera_id") != camera_id:
+            continue
+        if severity and str(ev.get("severity", "")).lower() != severity.lower():
+            continue
+        blob = " ".join([
+            str(ev.get("event_type", "")),
+            str(ev.get("camera_id", "")),
+            str(ev.get("severity", "")),
+            str(ev.get("explanation", "")),
+            str(ev.get("status", "")),
+            json.dumps(ev.get("metadata") or {}),
+        ]).lower()
+        if terms and not all(t in blob for t in terms):
+            continue
+        item = dict(ev)
+        score = 1.0 if not terms else sum(blob.count(t) for t in terms) / max(1, len(terms))
+        item["search_score"] = round(min(1.0, score / 2.0 + 0.5), 3) if terms else 1.0
+        results.append(item)
+    results.sort(key=lambda r: (r["search_score"], r.get("timestamp_utc", "")), reverse=True)
+    mode = "siglip_qdrant" if (plugin_hub.semantic_search and plugin_hub.semantic_search.is_available()) else "indexed_keyword"
+    return {"query": q, "mode": mode, "count": len(results[:limit]), "results": results[:limit]}
 
 
 @app.get("/training/datasets")

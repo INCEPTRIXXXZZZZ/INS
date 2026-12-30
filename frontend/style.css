@@ -1304,8 +1304,15 @@ body::before {
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
 }
-.hub-card-top strong { font-size: 13px; color: var(--text); }
+.hub-card-top strong {
+  font-size: 13px;
+  color: var(--text);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
 .hub-meta { font-size: 11px; color: var(--text-2); word-break: break-word; }
 .hub-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .hub-chip {
@@ -1316,6 +1323,87 @@ body::before {
   background: var(--bg-2);
   color: var(--olive);
   border: 1px solid var(--border);
+}
+.hub-chip.commercial { background: var(--green-dim); color: var(--green); border-color: rgba(69,112,74,0.22); }
+.hub-status-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 4px;
+}
+.hub-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.switch-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-2);
+  cursor: pointer;
+  user-select: none;
+}
+.switch-label input {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: rgba(60, 69, 50, 0.20);
+  position: relative;
+  transition: background 0.18s ease;
+  cursor: pointer;
+  border: none;
+}
+.switch-label input::after {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  transition: transform 0.18s ease;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.22);
+}
+.switch-label input:checked { background: var(--green); }
+.switch-label input:checked::after { transform: translateX(14px); }
+.search-hero {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: var(--card);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--border-2);
+  border-radius: 18px;
+  padding: 12px;
+  box-shadow: var(--glass-shadow);
+}
+.search-hero-input {
+  flex: 1 1 260px;
+  min-width: 0;
+  padding: 10px 14px;
+  font-size: 14px;
+}
+.drawer-code {
+  display: block;
+  font-size: 11px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(31, 36, 28, 0.92);
+  color: #f5eed7;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 

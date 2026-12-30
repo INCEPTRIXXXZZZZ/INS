@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=ai-hub-1">
+  <link rel="stylesheet" href="/static/style.css?v=flagship-1">
 </head>
 <body>
 
@@ -47,6 +47,9 @@
     </a>
     <a href="#" class="nav-item" data-page="incidents">
       <span class="nav-icon">⚡</span><span class="nav-label">Incidents</span>
+    </a>
+    <a href="#" class="nav-item" data-page="search">
+      <span class="nav-icon">⌕</span><span class="nav-label">Search</span>
     </a>
     <a href="#" class="nav-item" data-page="watchlist">
       <span class="nav-icon">⊘</span><span class="nav-label">Watchlists</span>
@@ -140,6 +143,29 @@
       <div id="incidentTable" class="incident-table"></div>
     </div>
 
+    <!-- ── SEARCH PAGE ── -->
+    <div id="page-search" class="page">
+      <div class="page-header">
+        <h2>Video &amp; Event Search</h2>
+        <span id="searchModeBadge" class="hub-chip">INDEXED KEYWORD</span>
+      </div>
+      <div class="search-hero">
+        <input id="globalSearchInput" class="search-hero-input" type="search" placeholder="Search events… e.g. &quot;person&quot;, &quot;fire&quot;, &quot;test&quot;, &quot;north_gate&quot;" autocomplete="off">
+        <select id="searchCamera"><option value="">All Cameras</option></select>
+        <select id="searchSeverity">
+          <option value="">All Severities</option>
+          <option value="critical">Critical</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+          <option value="info">Info</option>
+        </select>
+        <button id="globalSearchBtn" class="btn btn-primary" type="button">Search</button>
+      </div>
+      <p id="searchSummary" class="hint-text" style="margin:10px 0 14px;">Enter keywords to search recorded events. Automatically upgrades to SigLIP + Qdrant vector search when enabled in AI Hub.</p>
+      <div id="searchResults" class="hub-grid"></div>
+    </div>
+
     <!-- ── WATCHLIST PAGE ── -->
     <div id="page-watchlist" class="page">
       <div class="page-header">
@@ -207,6 +233,13 @@
         </div>
       </div>
       <div id="hubSummary" class="health-cards"></div>
+      <div class="hub-status-pills" id="hubStatusPills">
+        <button type="button" class="tab active" data-hub-filter="all">All (36)</button>
+        <button type="button" class="tab" data-hub-filter="enabled">Enabled</button>
+        <button type="button" class="tab" data-hub-filter="cloned">Cloned</button>
+        <button type="button" class="tab" data-hub-filter="ready">Python Ready</button>
+        <button type="button" class="tab" data-hub-filter="commercial">Commercial OK</button>
+      </div>
       <h3 class="sub-heading">Integrated CCTV &amp; AI Modules</h3>
       <div id="hubModules" class="hub-grid"></div>
       <h3 class="sub-heading">Training Datasets Catalog</h3>
@@ -358,6 +391,11 @@
     <label><input id="poseEnabled" type="checkbox" checked> 17-keypoint pose enrichment</label>
     <label><input id="fireSmokeEnabled" type="checkbox" checked> Trained fire / smoke detection</label>
     <label><input id="audioEnabled" type="checkbox" checked> Live audio anomaly + AudioSet classification</label>
+    <label><input id="ppeEnabled" type="checkbox"> PPE safety detection (hardhat / vest)</label>
+    <label><input id="weaponEnabled" type="checkbox"> Weapon detection (gun / knife — optional weights)</label>
+    <label><input id="privacyBlurEnabled" type="checkbox"> Privacy blur PII (faces &amp; plates)</label>
+    <label><input id="vadEnabled" type="checkbox"> Silero-VAD silence gating</label>
+    <label><input id="semanticIndexEnabled" type="checkbox"> Index events for semantic video search</label>
     <label><input id="nightModeEnabled" type="checkbox"> Low-light enhancement</label>
     <label>Low-light method
       <select id="nightModeMethod">
@@ -376,6 +414,6 @@
   <small id="feedHint"></small>
 </dialog>
 
-<script src="/static/app.js?v=ai-hub-1"></script>
+<script src="/static/app.js?v=flagship-1"></script>
 </body>
 </html>

@@ -114,3 +114,23 @@ def test_cloud_app_integrations_and_datasets_endpoints():
     assert r2.status_code == 200
     assert len(r2.json()["datasets"]) >= 9
 
+    # Toggle a module ON then check status, then toggle back OFF
+    t1 = client.post("/integrations/fast_alpr/toggle", json={"enabled": True})
+    assert t1.status_code == 200
+    assert t1.json()["enabled"] is True
+
+    chk = client.post("/integrations/fast_alpr/check")
+    assert chk.status_code == 200
+    assert chk.json()["id"] == "fast_alpr"
+    assert chk.json()["enabled"] is True
+
+    t2 = client.post("/integrations/fast_alpr/toggle", json={"enabled": False})
+    assert t2.status_code == 200
+    assert t2.json()["enabled"] is False
+
+    # Natural-language search endpoint works
+    sr = client.get("/search?q=")
+    assert sr.status_code == 200
+    assert "results" in sr.json()
+    assert sr.json()["mode"] in {"indexed_keyword", "siglip_qdrant"}
+
