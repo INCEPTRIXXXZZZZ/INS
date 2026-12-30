@@ -745,7 +745,7 @@ dialog small { display: block; margin-top: 8px; color: var(--text-3); font-size:
 .health-table { width: 100%; }
 .ht-row {
   display: grid;
-  grid-template-columns: 140px 80px 80px 80px 120px 1fr;
+  grid-template-columns: minmax(140px, 1.1fr) 130px 75px 70px 100px 1fr;
   gap: 8px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
