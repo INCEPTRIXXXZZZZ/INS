@@ -369,8 +369,11 @@ async def serve_mobile_cam_page_cloud(token: str):
 
 @app.get("/integrations")
 async def list_integrations_cloud():
+    from ai.plugins import plugin_hub
+
     status = get_integrations_status()
-    status["adapters"] = {}
+    status["adapters"] = plugin_hub.adapter_statuses()
+    status["adapter_count"] = len(plugin_hub.adapters)
     return status
 
 

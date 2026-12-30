@@ -74,17 +74,29 @@ def test_ai_plugin_hub_exposes_all_adapters():
     from ai.plugins import plugin_hub
 
     statuses = plugin_hub.adapter_statuses()
-    assert set(statuses.keys()) == {
+    assert len(statuses) == 36
+    required = {
         "fast_alpr",
-        "night_enhance",
-        "ppe",
-        "weapon",
-        "privacy_blur",
-        "audio_vad",
-        "semantic_search",
+        "zero_dce",
+        "ppe_detection",
+        "weapon_yolov11",
+        "egoblur",
+        "silero_vad",
+        "semantic_video_search",
+        "go2rtc",
+        "mediamtx",
+        "frigate",
+        "boxmot",
+        "supervision",
+        "retinexformer",
+        "darkir",
+        "compreface",
+        "panns",
     }
+    assert required.issubset(statuses.keys())
     full = plugin_hub.full_registry_status()
-    assert full["total"] >= 30
+    assert full["total"] == 36
+    assert full["adapter_count"] == 36
 
 
 def test_cloud_app_integrations_and_datasets_endpoints():
