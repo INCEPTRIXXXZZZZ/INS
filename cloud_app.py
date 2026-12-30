@@ -131,21 +131,26 @@ def _standby_svg(cfg: dict) -> bytes:
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0f172a"/>
-      <stop offset="100%" stop-color="#1e293b"/>
+      <stop offset="0%" stop-color="#f7f5ee"/>
+      <stop offset="55%" stop-color="#e5ece4"/>
+      <stop offset="100%" stop-color="#dce6da"/>
+    </linearGradient>
+    <linearGradient id="arc" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#d6be76" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#3c4532" stop-opacity="0.08"/>
     </linearGradient>
   </defs>
-  <rect width="640" height="360" fill="url(#bg)"/>
-  <g stroke="#334155" stroke-width="1" opacity="0.35">
-    <line x1="0" y1="90" x2="640" y2="90"/><line x1="0" y1="180" x2="640" y2="180"/><line x1="0" y1="270" x2="640" y2="270"/>
-    <line x1="160" y1="0" x2="160" y2="360"/><line x1="320" y1="0" x2="320" y2="360"/><line x1="480" y1="0" x2="480" y2="360"/>
-  </g>
-  <rect x="20" y="20" width="142" height="26" rx="13" fill="#0f172a" stroke="#f59e0b" stroke-width="1.2"/>
-  <circle cx="34" cy="33" r="4" fill="#f59e0b"/>
-  <text x="45" y="37" fill="#fde68a" font-family="system-ui,Segoe UI,sans-serif" font-size="11" font-weight="700">CLOUD STANDBY</text>
-  <text x="320" y="168" text-anchor="middle" fill="#f8fafc" font-family="system-ui,Segoe UI,sans-serif" font-size="22" font-weight="700">{name}</text>
-  <text x="320" y="196" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace,Menlo,monospace" font-size="13">{cid} · {src_type}</text>
-  <text x="320" y="228" text-anchor="middle" fill="#64748b" font-family="system-ui,Segoe UI,sans-serif" font-size="12">Connect an RTX/CUDA edge node for live video &amp; YOLO26 inference</text>
+  <rect width="640" height="360" rx="18" fill="url(#bg)"/>
+  <circle cx="560" cy="40" r="140" fill="none" stroke="url(#arc)" stroke-width="1.5"/>
+  <circle cx="520" cy="10" r="105" fill="none" stroke="url(#arc)" stroke-width="1"/>
+  <circle cx="90" cy="340" r="120" fill="rgba(255,255,255,0.42)"/>
+  <rect x="22" y="20" width="144" height="28" rx="14" fill="#3c4532"/>
+  <circle cx="38" cy="34" r="4" fill="#d6be76"/>
+  <text x="50" y="38" fill="#f7f5ee" font-family="Plus Jakarta Sans,system-ui,Segoe UI,sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.05em">CLOUD STANDBY</text>
+  <rect x="115" y="128" width="410" height="114" rx="20" fill="rgba(255,254,250,0.72)" stroke="rgba(255,255,255,0.9)" stroke-width="1.5"/>
+  <text x="320" y="170" text-anchor="middle" fill="#1f241c" font-family="Plus Jakarta Sans,system-ui,Segoe UI,sans-serif" font-size="22" font-weight="700">{name}</text>
+  <text x="320" y="196" text-anchor="middle" fill="#5b6357" font-family="ui-monospace,Menlo,monospace" font-size="12.5">{cid} · {src_type}</text>
+  <text x="320" y="222" text-anchor="middle" fill="#7c8577" font-family="Plus Jakarta Sans,system-ui,Segoe UI,sans-serif" font-size="11.5">Connect an RTX/CUDA edge node for live video &amp; YOLO26 inference</text>
 </svg>"""
     return svg.encode("utf-8")
 
