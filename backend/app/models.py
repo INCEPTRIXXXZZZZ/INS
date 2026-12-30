@@ -3,8 +3,7 @@ IBVAP Pydantic Models — Event schema and API response models.
 """
 
 from pydantic import BaseModel, Field, field_validator
-from typing import Any, Optional, List
-from datetime import datetime
+from typing import Any, Optional
 
 
 class IntrusionEventSchema(BaseModel):

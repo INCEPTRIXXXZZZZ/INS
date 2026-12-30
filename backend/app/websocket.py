@@ -5,7 +5,7 @@ IBVAP WebSocket — Real-time event broadcasting.
 import json
 import asyncio
 from typing import List
-from fastapi import WebSocket, WebSocketDisconnect
+from fastapi import WebSocket
 
 
 class ConnectionManager:

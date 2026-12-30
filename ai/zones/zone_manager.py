@@ -219,7 +219,8 @@ class ZoneManager:
         return side, crossed, allowed
 
     def _prune_tracks(self, now):
-        stale = {track for track, seen in self._track_seen.items() if now - seen > 30}
+        ttl = max(30.0, float(self.repeat_visit_window_seconds))
+        stale = {track for track, seen in self._track_seen.items() if now - seen > ttl}
         if not stale:
             return
         for mapping in (self._track_seen, self._last_position, self._rapid_started, self._wrong_direction_started,
@@ -403,7 +404,8 @@ class ZoneManager:
             return self._event(self.wrong_direction_event_type, det, "direction", self.wrong_direction_severity, self.wrong_direction_score, f"Person track {det.track_id} persistently moved against configured direction")
         return None
 
-    def _group_components(self, people: List[Detection]) -> List[List[Detection]]:
+    def _group_components(self, people: List[Detection], proximity_px: float | None = None) -> List[List[Detection]]:
+        threshold = self.group_loitering_proximity_px if proximity_px is None else proximity_px
         remaining = set(range(len(people)))
         components: List[List[Detection]] = []
         while remaining:
@@ -416,7 +418,7 @@ class ZoneManager:
                 nearby = []
                 for idx in remaining:
                     px, py = people[idx].bottom_center
-                    if math.hypot(px - cx, py - cy) <= self.group_loitering_proximity_px:
+                    if math.hypot(px - cx, py - cy) <= threshold:
                         nearby.append(idx)
                 for idx in nearby:
                     remaining.remove(idx)
@@ -521,61 +523,56 @@ class ZoneManager:
             return []
         events: List[IntrusionEvent] = []
         active_zones: Set[str] = set()
-        original_proximity = self.group_loitering_proximity_px
-        self.group_loitering_proximity_px = self.crowd_surge_proximity_px
-        try:
-            for zone_id, people in zone_people.items():
-                zone = zones_by_id[zone_id]
-                if zone.zone_type not in self.crowd_surge_zone_types:
-                    continue
-                components = [item for item in self._group_components(people) if len(item) >= self.crowd_surge_min_people]
-                if not components:
-                    continue
-                group = max(components, key=len)
-                vectors = [velocities.get(det.track_id, (0.0, 0.0)) for det in group]
-                speeds = [math.hypot(*vector) for vector in vectors]
-                mean_speed = sum(speeds) / len(speeds)
-                unit_x = sum(vector[0] / speed for vector, speed in zip(vectors, speeds) if speed > 1)
-                unit_y = sum(vector[1] / speed for vector, speed in zip(vectors, speeds) if speed > 1)
-                moving_count = sum(speed > 1 for speed in speeds)
-                coherence = math.hypot(unit_x, unit_y) / max(1, moving_count)
-                mean_height = sum(max(1, d.bbox[3] - d.bbox[1]) for d in group) / len(group)
-                speed_threshold = min(self.crowd_surge_speed, max(12., mean_height * .9))
-                moving_fast = sum(speed >= speed_threshold * 0.5 for speed in speeds)
-                moving_fraction = moving_fast / max(1, len(speeds))
-                center = tuple(sum(d.bottom_center[i] for d in group) / len(group) for i in (0, 1))
-                outward = 0
-                for detection, vector, speed in zip(group, vectors, speeds):
-                    rx, ry = detection.bottom_center[0] - center[0], detection.bottom_center[1] - center[1]
-                    radius = math.hypot(rx, ry)
-                    if radius > 5 and speed > speed_threshold * .5 and (rx * vector[0] + ry * vector[1]) / (radius * max(1., speed)) > .55:
-                        outward += 1
-                dispersing = outward / len(group) >= .65
-                self.crowd_diagnostics[zone_id] = {"people": len(group), "speed": round(mean_speed, 1), "threshold": round(speed_threshold, 1), "mean_height": round(mean_height, 1), "coherence": round(coherence, 2), "moving_fraction": round(moving_fraction, 2), "outward_fraction": round(outward / len(group), 2)}
-                if mean_speed < speed_threshold or not (coherence >= self.crowd_surge_coherence or dispersing) or moving_fraction < 0.75:
-                    continue
-                active_zones.add(zone_id)
-                self._crowd_surge_started.setdefault(zone_id, now)
-                duration = now - self._crowd_surge_started[zone_id]
-                if duration < self.crowd_surge_seconds or zone_id in self._crowd_surge_fired:
-                    continue
-                representative = min(group, key=lambda item: item.track_id)
-                if self._can_fire(zone_id, representative.track_id, "crowd_surge", now, self.crowd_surge_cooldown_seconds):
-                    event = self._event(
-                        "crowd_surge", representative, zone_id, "high", 82,
-                        f"{len(group)} nearby people showed {'rapid outward dispersal' if dispersing else 'rapid coordinated movement'} inside {zone.name}",
-                    )
-                    event.metadata = {
-                        "rule_id": "temporal_crowd_surge",
-                        "motion_pattern": "dispersal" if dispersing else "coordinated",
-                        "track_ids": sorted(det.track_id for det in group),
-                        "cues": {"person_count": len(group), "mean_speed_px_s": round(mean_speed, 1), "direction_coherence": round(coherence, 2), "moving_fraction": round(moving_fraction, 2), "persistence_seconds": round(duration, 2)},
-                        "human_verification_required": True,
-                    }
-                    events.append(event)
-                    self._crowd_surge_fired.add(zone_id)
-        finally:
-            self.group_loitering_proximity_px = original_proximity
+        for zone_id, people in zone_people.items():
+            zone = zones_by_id[zone_id]
+            if zone.zone_type not in self.crowd_surge_zone_types:
+                continue
+            components = [item for item in self._group_components(people, proximity_px=self.crowd_surge_proximity_px) if len(item) >= self.crowd_surge_min_people]
+            if not components:
+                continue
+            group = max(components, key=len)
+            vectors = [velocities.get(det.track_id, (0.0, 0.0)) for det in group]
+            speeds = [math.hypot(*vector) for vector in vectors]
+            mean_speed = sum(speeds) / len(speeds)
+            unit_x = sum(vector[0] / speed for vector, speed in zip(vectors, speeds) if speed > 1)
+            unit_y = sum(vector[1] / speed for vector, speed in zip(vectors, speeds) if speed > 1)
+            moving_count = sum(speed > 1 for speed in speeds)
+            coherence = math.hypot(unit_x, unit_y) / max(1, moving_count)
+            mean_height = sum(max(1, d.bbox[3] - d.bbox[1]) for d in group) / len(group)
+            speed_threshold = min(self.crowd_surge_speed, max(12., mean_height * .9))
+            moving_fast = sum(speed >= speed_threshold * 0.5 for speed in speeds)
+            moving_fraction = moving_fast / max(1, len(speeds))
+            center = tuple(sum(d.bottom_center[i] for d in group) / len(group) for i in (0, 1))
+            outward = 0
+            for detection, vector, speed in zip(group, vectors, speeds):
+                rx, ry = detection.bottom_center[0] - center[0], detection.bottom_center[1] - center[1]
+                radius = math.hypot(rx, ry)
+                if radius > 5 and speed > speed_threshold * .5 and (rx * vector[0] + ry * vector[1]) / (radius * max(1., speed)) > .55:
+                    outward += 1
+            dispersing = outward / len(group) >= .65
+            self.crowd_diagnostics[zone_id] = {"people": len(group), "speed": round(mean_speed, 1), "threshold": round(speed_threshold, 1), "mean_height": round(mean_height, 1), "coherence": round(coherence, 2), "moving_fraction": round(moving_fraction, 2), "outward_fraction": round(outward / len(group), 2)}
+            if mean_speed < speed_threshold or not (coherence >= self.crowd_surge_coherence or dispersing) or moving_fraction < 0.75:
+                continue
+            active_zones.add(zone_id)
+            self._crowd_surge_started.setdefault(zone_id, now)
+            duration = now - self._crowd_surge_started[zone_id]
+            if duration < self.crowd_surge_seconds or zone_id in self._crowd_surge_fired:
+                continue
+            representative = min(group, key=lambda item: item.track_id)
+            if self._can_fire(zone_id, representative.track_id, "crowd_surge", now, self.crowd_surge_cooldown_seconds):
+                event = self._event(
+                    "crowd_surge", representative, zone_id, "high", 82,
+                    f"{len(group)} nearby people showed {'rapid outward dispersal' if dispersing else 'rapid coordinated movement'} inside {zone.name}",
+                )
+                event.metadata = {
+                    "rule_id": "temporal_crowd_surge",
+                    "motion_pattern": "dispersal" if dispersing else "coordinated",
+                    "track_ids": sorted(det.track_id for det in group),
+                    "cues": {"person_count": len(group), "mean_speed_px_s": round(mean_speed, 1), "direction_coherence": round(coherence, 2), "moving_fraction": round(moving_fraction, 2), "persistence_seconds": round(duration, 2)},
+                    "human_verification_required": True,
+                }
+                events.append(event)
+                self._crowd_surge_fired.add(zone_id)
         for zone_id in list(self._crowd_surge_started):
             if zone_id not in active_zones:
                 self._crowd_surge_started.pop(zone_id, None)
@@ -668,7 +665,7 @@ class ZoneManager:
         """Evaluate rules. Motion rules only run on fresh detector outputs."""
         if not evaluate_motion:
             return []
-        now = time.time()
+        now = time.monotonic()
         self._rapid_motion.prune(now)
         self._prune_tracks(now)
         self._track_seen.update({det.track_id: now for det in detections})
@@ -717,9 +714,8 @@ class ZoneManager:
                             counts["total"] += 1
                             event = self._event("vehicle_line_crossing", det, line.id, "info", 28,
                                                 f"{(det.vehicle_type or 'Vehicle').title()} track {det.track_id} crossed {line.name}")
-                            event.metadata = {"rule_id": "vehicle_entry_exit", "crossing_direction": direction[:-1],
+                            event.metadata = {"rule_id": "vehicle_entry_exit", "crossing_direction": "entry" if side > 0 else "exit",
                                               "vehicle_type": det.vehicle_type, "line_counts": dict(counts)}
-                            event.metadata["crossing_direction"] = "entry" if side > 0 else "exit"
                             events.append(event)
                 continue
             if det.class_name != "person":
@@ -789,9 +785,10 @@ class ZoneManager:
                     counts[f"person_{direction}"] += 1
                     counts["total"] += 1
                     event = self._event("line_crossing", det, line.id, "warning", 50, f"Person track {det.track_id} crossed {line.name}")
-                    event.metadata = {"rule_id": "line_crossing", "crossing_direction": "entry" if side > 0 else "exit", "line_counts": dict(counts)}
+                    crossing_dir = "entry" if side > 0 else "exit"
+                    event.metadata = {"rule_id": "line_crossing", "crossing_direction": crossing_dir, "line_counts": dict(counts)}
                     events.append(event)
-                    tailgate = self._tailgating_event(line, direction[:-1], det, now)
+                    tailgate = self._tailgating_event(line, crossing_dir, det, now)
                     if tailgate is not None:
                         events.append(tailgate)
                     velocity = person_velocities.get(det.track_id, (0.0, 0.0))

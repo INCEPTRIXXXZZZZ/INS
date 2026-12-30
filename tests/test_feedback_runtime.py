@@ -98,7 +98,7 @@ def test_scene_crowd_surge_without_polygon(tmp_path, monkeypatch, speed, expecte
     path.write_text(json.dumps({"zones": [], "lines": [], "rules": {"crowd_surge": {"enabled": True, "scope": "scene"}}}))
     manager = ZoneManager(str(path))
     clock = [0.]
-    monkeypatch.setattr("ai.zones.zone_manager.time.time", lambda: clock[0])
+    monkeypatch.setattr("ai.zones.zone_manager.time.monotonic", lambda: clock[0])
     events = []
     for index in range(25):
         clock[0] = index / 10

@@ -2,16 +2,16 @@
 
 import json
 import copy
+import logging
 import math
 import re
-import os
 import queue
 import subprocess
 import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Dict, List
+from typing import Callable, Dict
 
 import cv2
 import torch
@@ -32,6 +32,7 @@ from backend.app.health_monitor import OperationalHealthMonitor
 from backend.app.integrity import AuditChain
 
 
+logger = logging.getLogger(__name__)
 PRIORITIES = {"HIGH", "NORMAL", "PREVIEW_ONLY"}
 try:
     import psutil
@@ -71,8 +72,8 @@ def _driver_gpu_metrics() -> dict:
                 "gpu_memory_percent": round(100.0 * used / max(1.0, total), 1),
                 "gpu_metrics_source": "nvidia-smi",
             }
-        except Exception:
-            pass
+        except (OSError, subprocess.SubprocessError, ValueError, IndexError) as exc:
+            logger.debug("nvidia-smi metric sampling unavailable: %s", exc)
         _GPU_METRICS_CACHE.update(sampled_at=now, values=values)
         return dict(values)
 
@@ -110,8 +111,8 @@ def _sample_resource_metrics() -> dict:
             metrics.update(cpu_percent=round(psutil.cpu_percent(interval=None), 1),
                            process_cpu_percent=round(process_cpu / max(1, psutil.cpu_count() or 1), 1),
                            ram_mb=round(_PROCESS.memory_info().rss / (1024 * 1024), 1))
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("psutil metric sampling failed: %s", exc)
     if torch.cuda.is_available():
         try:
             allocated = torch.cuda.memory_allocated() / (1024 * 1024)
@@ -119,8 +120,8 @@ def _sample_resource_metrics() -> dict:
             total = torch.cuda.get_device_properties(0).total_memory / (1024 * 1024)
             metrics.update(gpu_allocated_mb=round(allocated, 1), gpu_reserved_mb=round(reserved, 1),
                            gpu_total_mb=round(total, 1), gpu_memory_percent=round(100 * reserved / max(1, total), 1))
-        except Exception:
-            pass
+        except RuntimeError as exc:
+            logger.debug("CUDA metric sampling failed: %s", exc)
     metrics.update(_driver_gpu_metrics())
     return metrics
 
@@ -539,11 +540,18 @@ class PreviewWorker:
         try:
             while self.running:
                 if source is None:
-                    source = create_source(self.config["source_type"], self._uri())
-                    if self.config["source_type"] == "file":
-                        source.realtime = True
-                    prior_captured_frames = 0
-                    width, height = source.get_frame_size(); self.state.update(frame_width=width, frame_height=height, native_fps=source.get_fps() or 0)
+                    try:
+                        source = create_source(self.config["source_type"], self._uri())
+                        if self.config["source_type"] == "file":
+                            source.realtime = True
+                        prior_captured_frames = 0
+                        width, height = source.get_frame_size()
+                        self.state.update(frame_width=width, frame_height=height, native_fps=source.get_fps() or 0)
+                    except Exception as open_error:
+                        attempts = self.state["reconnect_attempts"] + 1
+                        self.state.update(source_status="reconnecting", reconnect_attempts=attempts, last_error=str(open_error))
+                        time.sleep(min(5, attempts))
+                        continue
                 started = time.perf_counter(); ok, frame = source.read()
                 if source.get_metrics().get("frame_age_seconds", 0) > 5:
                     ok = False
@@ -806,10 +814,19 @@ class CameraManager:
     def _validate_source(source_type: str, source_uri: str) -> None:
         if source_type not in {"file", "webcam", "rtsp"}:
             raise ValueError("source_type must be file, webcam, or rtsp")
-        if not str(source_uri).strip():
+        cleaned = str(source_uri).strip()
+        if not cleaned:
             raise ValueError("source_uri is required")
-        if source_type == "rtsp" and not str(source_uri).lower().startswith(("rtsp://", "rtsps://", "http://", "https://")):
-            raise ValueError("Phone stream URL must start with rtsp://, rtsps://, http://, or https://")
+        if source_type == "file":
+            p = Path(cleaned)
+            if p.is_absolute() or ".." in p.parts:
+                raise ValueError("file source_uri must be a relative path inside the project directory")
+        if source_type == "rtsp":
+            lower = cleaned.lower()
+            if not lower.startswith(("rtsp://", "rtsps://", "http://", "https://")):
+                raise ValueError("Phone stream URL must start with rtsp://, rtsps://, http://, or https://")
+            if any(blocked in lower for blocked in ("169.254.169.254", "metadata.google.internal")):
+                raise ValueError("Stream URL host is not permitted")
 
     def test_source(self, source_type: str, source_uri: str, timeout_seconds: float = 8.0) -> dict:
         """Open one source and wait for a frame; never changes the registry."""

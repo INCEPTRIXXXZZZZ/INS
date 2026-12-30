@@ -10,7 +10,6 @@ import time
 import threading
 import uuid
 import cv2
-import numpy as np
 from contextlib import asynccontextmanager
 from pathlib import Path
 from datetime import datetime, timezone
@@ -396,14 +395,29 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS for local development
+# CORS configured via environment (defaults to local dashboard origins)
+_cors_raw = os.getenv("CORS_ALLOWED_ORIGINS", "http://127.0.0.1:8000,http://localhost:8000")
+_cors_origins = [origin.strip() for origin in _cors_raw.split(",") if origin.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def api_token_auth_middleware(request, call_next):
+    expected = os.getenv("API_AUTH_TOKEN", "").strip()
+    if expected and request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        auth_header = request.headers.get("authorization", "")
+        token_header = request.headers.get("x-api-token", "")
+        bearer = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
+        if bearer != expected and token_header != expected:
+            from fastapi.responses import JSONResponse
+            return JSONResponse(status_code=401, content={"detail": "Unauthorized: valid API_AUTH_TOKEN required"})
+    return await call_next(request)
 
 # Include REST routes
 app.include_router(router)

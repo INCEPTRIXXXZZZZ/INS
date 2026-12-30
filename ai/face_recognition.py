@@ -364,7 +364,6 @@ class FaceRecognitionService:
             cached.last_seen = now
             return replace(cached.result, cached=True)
 
-        self.reload_gallery()
         crop, offset = self._person_crop(frame, detection)
         observation = self.backend.analyze(crop)
         global_bbox = None

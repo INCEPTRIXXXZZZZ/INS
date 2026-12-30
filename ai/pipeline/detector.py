@@ -5,9 +5,9 @@ Handles model loading, GPU diagnostics, and detection with stride.
 
 import time
 import sys
-import os
-from typing import List, Optional, Tuple
-from dataclasses import dataclass, field
+import threading
+from typing import List, Tuple
+from dataclasses import dataclass
 
 import numpy as np
 import torch
@@ -76,6 +76,8 @@ class Detector:
     while preserving tracking state.
     """
 
+    _model_lock = threading.Lock()
+
     def __init__(
         self,
         model_name: str = "yolo26s.pt",
@@ -98,10 +100,6 @@ class Detector:
         self._print_diagnostics()
 
         # Load model
-        import threading
-        if not hasattr(Detector, "_model_lock"):
-            Detector._model_lock = threading.Lock()
-        
         with Detector._model_lock:
             self.model = YOLO(model_name)
             self.model.to(self.device)

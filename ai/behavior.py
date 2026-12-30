@@ -228,10 +228,11 @@ class SuspicionEngine:
         if relative_speed >= self.fight_relative_speed:
             pair.relative_motion_observations += 1
         if now - pair.last_visual_at >= self.fight_visual_interval:
-            pair.last_visual_motion_percent = self._pair_visual_motion(previous_gray, current_gray, left, right)
-            pair.last_visual_at = now
-            if pair.last_visual_motion_percent >= self.fight_visual_threshold and translation <= max(12.0, mean_height * self.fight_visual_max_translation_body_heights_s):
-                pair.visual_motion_observations += 1
+            if previous_gray is not None and current_gray is not None:
+                pair.last_visual_motion_percent = self._pair_visual_motion(previous_gray, current_gray, left, right)
+                pair.last_visual_at = now
+                if pair.last_visual_motion_percent >= self.fight_visual_threshold and translation <= max(12.0, mean_height * self.fight_visual_max_translation_body_heights_s):
+                    pair.visual_motion_observations += 1
         if pair.last_distance is not None:
             distance_rate = (distance - pair.last_distance) / max(0.02, now - prior_seen)
             direction = 1 if distance_rate >= self.fight_distance_change else (-1 if distance_rate <= -self.fight_distance_change else 0)
