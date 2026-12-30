@@ -149,8 +149,8 @@ def _standby_svg(cfg: dict) -> bytes:
   <text x="50" y="38" fill="#f7f5ee" font-family="Plus Jakarta Sans,system-ui,Segoe UI,sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.05em">CLOUD STANDBY</text>
   <rect x="115" y="128" width="410" height="114" rx="20" fill="rgba(255,254,250,0.72)" stroke="rgba(255,255,255,0.9)" stroke-width="1.5"/>
   <text x="320" y="170" text-anchor="middle" fill="#1f241c" font-family="Plus Jakarta Sans,system-ui,Segoe UI,sans-serif" font-size="22" font-weight="700">{name}</text>
-  <text x="320" y="196" text-anchor="middle" fill="#5b6357" font-family="ui-monospace,Menlo,monospace" font-size="12.5">{cid} · {src_type}</text>
-  <text x="320" y="222" text-anchor="middle" fill="#7c8577" font-family="Plus Jakarta Sans,system-ui,Segoe UI,sans-serif" font-size="11.5">Connect an RTX/CUDA edge node for live video &amp; YOLO26 inference</text>
+  <text x="320" y="196" text-anchor="middle" fill="#3c4532" font-family="ui-monospace,Menlo,monospace" font-size="12.5" font-weight="600">{cid} · {src_type}</text>
+  <text x="320" y="222" text-anchor="middle" fill="#4e564a" font-family="Plus Jakarta Sans,system-ui,Segoe UI,sans-serif" font-size="11.5">Connect an RTX/CUDA edge node for live video &amp; YOLO26 inference</text>
 </svg>"""
     return svg.encode("utf-8")
 

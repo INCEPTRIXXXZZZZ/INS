@@ -14,8 +14,8 @@
   --glass-blur: blur(18px) saturate(135%);
   --glass-shadow: 0 12px 32px -12px rgba(56, 65, 47, 0.12), 0 2px 6px rgba(56, 65, 47, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.88);
   --text:     #1f241c;
-  --text-2:   #5b6357;
-  --text-3:   #8a9285;
+  --text-2:   #525b4e;
+  --text-3:   #636c5e;
   --olive:    #3c4532;
   --olive-2:  #4c5740;
   --gold:     #d6be76;
@@ -960,30 +960,81 @@ dialog {
   box-shadow: 0 16px 36px -14px rgba(56, 65, 47, 0.18), inset 0 1px 0 rgba(255,255,255,0.95);
 }
 .camera-tile.focused {
-  border-color: var(--olive);
-  box-shadow: 0 0 0 2px rgba(60, 69, 50, 0.22), 0 14px 30px -12px rgba(56, 65, 47, 0.20);
+  border-color: rgba(60, 69, 50, 0.55);
+  box-shadow: 0 0 0 3px rgba(60, 69, 50, 0.12), 0 16px 34px -12px rgba(56, 65, 47, 0.22);
+}
+.tile-header {
+  background: rgba(235, 240, 232, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: 12px;
+  padding: 7px 11px;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+.tile-header .cam-name {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
 }
 .tile-video {
   background: var(--bg-2);
   border-radius: 14px;
   border: 1px solid var(--border);
 }
+.tile-footer {
+  padding: 8px 4px 2px;
+  font-size: 11px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.tile-footer .ai-fps {
+  color: var(--olive);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tile-header .cam-status,
 .cam-status {
   border-radius: 999px;
-  padding: 2px 9px;
+  padding: 3px 10px;
+  font-size: 10px;
   font-weight: 700;
+  letter-spacing: 0.05em;
   background: var(--bg-2);
   color: var(--olive);
 }
+.tile-header .cam-status.online,
 .cam-status.online { background: var(--green-dim); color: var(--green); }
-.cam-status.preview { background: var(--gold-soft); color: #8c6a18; }
+.tile-header .cam-status.preview,
+.cam-status.preview { background: var(--gold-soft); color: #805f10; }
+.tile-header .cam-status.offline,
 .cam-status.offline { background: var(--red-dim); color: var(--red); }
+
+.event-rail {
+  padding: 14px 16px;
+  gap: 10px;
+}
+.event-rail .empty-state {
+  margin-top: 12px;
+  padding: 36px 20px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(235, 240, 232, 0.52) 0%, rgba(255, 254, 250, 0.65) 100%);
+  border: 1.5px dashed rgba(60, 69, 50, 0.22);
+  color: var(--text-2);
+  text-align: center;
+  font-size: 13px;
+  font-weight: 500;
+}
 .event-card {
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.78);
   border: 1px solid var(--border-2);
   border-left: 4px solid var(--olive);
   border-radius: 14px;
   box-shadow: 0 4px 14px -8px rgba(56, 65, 47, 0.14);
+  transition: transform 0.16s ease, box-shadow 0.18s ease;
+}
+.event-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px -10px rgba(56, 65, 47, 0.20);
 }
 .event-card.sev-critical, .event-card.sev-high { border-left-color: var(--red); }
 .event-card.sev-medium, .event-card.sev-warning { border-left-color: var(--amber); }
@@ -992,8 +1043,9 @@ dialog {
   background: var(--olive);
   color: var(--gold);
   border-radius: 999px;
-  padding: 2px 9px;
+  padding: 3px 10px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .event-status-badge {
   border-radius: 999px;
@@ -1001,14 +1053,17 @@ dialog {
   font-weight: 700;
 }
 .status-new { background: var(--red-dim); color: var(--red); }
-.status-acknowledged { background: var(--gold-soft); color: #8c6a18; }
+.status-acknowledged { background: var(--gold-soft); color: #805f10; }
 .status-resolved { background: var(--green-dim); color: var(--green); }
+
+/* Tactile buttons & inputs */
 .btn {
   border-radius: 999px;
   font-family: var(--font);
   font-weight: 600;
   transition: transform 0.12s ease, background 0.16s ease, box-shadow 0.16s ease;
 }
+.btn:active, .nav-item:active { transform: scale(0.97); }
 .btn-primary {
   background: var(--olive);
   color: #faf8f2;
@@ -1035,17 +1090,76 @@ dialog {
 }
 .btn-green:hover { background: var(--green); color: #fff; }
 input, select, textarea, .search-input {
-  background: rgba(255, 254, 250, 0.85);
+  background: rgba(255, 254, 250, 0.88);
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 12px;
   font-family: var(--font);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 input:focus, select:focus, textarea:focus, .search-input:focus {
   outline: none;
   border-color: var(--olive);
   box-shadow: 0 0 0 3px rgba(60, 69, 50, 0.12);
 }
+
+/* Layout rhythm: Health 6-card row & Incidents single-line header */
+.page-header {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.page-header h2 {
+  white-space: nowrap;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+.filter-bar {
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.health-cards {
+  grid-template-columns: repeat(auto-fit, minmax(138px, 1fr));
+  gap: 12px;
+}
+.hc-value,
+.ht-row,
+.incident-row,
+#statusBar {
+  font-variant-numeric: tabular-nums;
+}
+.cam-mgmt-card,
+.health-card,
+.conn-card,
+.rules-card {
+  transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.cam-mgmt-card:hover,
+.health-card:hover,
+.conn-card:hover,
+.rules-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 34px -14px rgba(56, 65, 47, 0.17), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+/* Subtle editorial golden/sage corner arcs behind frosted surfaces */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640' viewBox='0 0 640 640'%3E%3Ccircle cx='590' cy='40' r='260' fill='none' stroke='%23d6be76' stroke-opacity='0.22' stroke-width='1.2'/%3E%3Ccircle cx='540' cy='-20' r='195' fill='none' stroke='%233c4532' stroke-opacity='0.07' stroke-width='1'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560' viewBox='0 0 560 560'%3E%3Ccircle cx='40' cy='520' r='240' fill='none' stroke='%23d6be76' stroke-opacity='0.18' stroke-width='1.2'/%3E%3Ccircle cx='90' cy='580' r='180' fill='none' stroke='%233c4532' stroke-opacity='0.06' stroke-width='1'/%3E%3C/svg%3E");
+  background-position: top right, bottom left;
+  background-repeat: no-repeat;
+}
+#app, #topbar, #sidebar, #main, #footer, #statusBar {
+  position: relative;
+  z-index: 1;
+}
+
 .tab {
   border-radius: 999px;
   background: var(--bg-2);
@@ -1083,5 +1197,6 @@ input:focus, select:focus, textarea:focus, .search-input:focus {
   color: var(--text-2);
 }
 .hc-value { color: var(--olive); }
-.empty-state { color: var(--text-3); }
+.empty-state { color: var(--text-2); }
+
 
